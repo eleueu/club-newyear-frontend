@@ -22,43 +22,91 @@
     </header>
 
     <section class="postcard" id="postcard">
-      <h2>Пожелание</h2>
 
-      <label for="wish">Напишите несколько тёплых слов</label>
-      <textarea
-        id="wish"
-        maxlength="300"
-        placeholder="Пусть в новом году..."
-      ></textarea>
+      <!-- Состояние отправленного пожелания -->
+      <div id="wish-view" hidden>
+        <h2>Моё пожелание</h2>
 
-      <div class="counter">
-        <span id="char-count">0</span> / 300
+        <p id="wish-status" role="status"></p>
+
+        <div class="wish-details">
+          <p id="saved-wish"></p>
+          <p id="saved-signature"></p>
+          <p id="saved-track"></p>
+        </div>
+
+        <p id="withdraw-notice" class="hint" hidden>
+          Если отозвать пожелание, Вы сможете отправить новое.
+          Если не отправить новое, 31 декабря открытка Вам не придёт.
+        </p>
+
+        <button id="withdraw-button" type="button">
+          Отозвать пожелание
+        </button>
+
+        <div id="withdraw-confirm" hidden>
+          <p>
+            Вы действительно хотите отозвать пожелание?
+            После отзыва Вы сможете отправить новое.
+          </p>
+
+          <button id="confirm-withdraw-button" type="button">
+            Да, отозвать
+          </button>
+
+          <button id="cancel-withdraw-button" type="button">
+            Отмена
+          </button>
+        </div>
       </div>
 
-      <label for="signature">От кого?</label>
-      <input
-        id="signature"
-        type="text"
-        maxlength="60"
-        placeholder="Ваша подпись"
-      >
+      <!-- Форма нового пожелания -->
+      <div id="wish-form-view" hidden>
+        <h2>Новое пожелание</h2>
 
-      <p class="hint">
-        Подпись увидит получатель. Можно оставить поле пустым.
-      </p>
+        <p id="form-notice" class="hint" role="status"></p>
 
-      <label for="track">Выберите музыкальное сопровождение открытки</label>
-      <select id="track">
-        <option value="track1">Музыка № 1</option>
-        <option value="track2">Музыка № 2</option>
-        <option value="track3">Музыка № 3</option>
-      </select>
+        <label for="wish">Напишите несколько тёплых слов</label>
+        <textarea
+          id="wish"
+          maxlength="300"
+          placeholder="Пусть в новом году..."
+        ></textarea>
 
-      <button id="send-button" type="button">
-        Отправить пожелание
-      </button>
+        <div class="counter">
+          <span id="char-count">0</span> / 300
+        </div>
 
+        <label for="signature">От кого?</label>
+        <input
+          id="signature"
+          type="text"
+          maxlength="60"
+          placeholder="Ваша подпись"
+        >
+
+        <p class="hint">
+          Подпись увидит получатель. Можно оставить поле пустым.
+        </p>
+
+        <label for="track">
+          Выберите музыкальное сопровождение открытки
+        </label>
+
+        <select id="track">
+          <option value="track1">Музыка № 1</option>
+          <option value="track2">Музыка № 2</option>
+          <option value="track3">Музыка № 3</option>
+        </select>
+
+        <button id="send-button" type="button">
+          Отправить пожелание
+        </button>
+      </div>
+
+      <!-- Общие сообщения -->
       <p id="status" role="status"></p>
+
     </section>
 
     <footer>
