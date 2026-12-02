@@ -137,6 +137,7 @@ function showWish(wish) {
 }
 
 // Загружаем состояние пользователя
+
 async function loadMyWish() {
   if (!checkTelegram()) {
     showForm();
@@ -169,12 +170,16 @@ async function loadMyWish() {
       showForm();
     }
 
+    // Очищаем сообщение после успешной загрузки
+    status.textContent = '';
+
   } catch (error) {
     console.error(error);
     status.textContent =
       error.message || 'Не удалось загрузить пожелание. Попробуйте позже.';
   }
 }
+
 
 // Отправка нового пожелания
 sendButton.addEventListener('click', async () => {
