@@ -144,8 +144,6 @@ async function loadMyWish() {
     return;
   }
 
-  status.textContent = 'Загружаем Ваше пожелание…';
-
   try {
     const data = await apiRequest('/api/my-wish');
 
