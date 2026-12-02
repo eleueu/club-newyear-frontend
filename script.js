@@ -132,6 +132,8 @@ function showWish(wish) {
     wishStatus.textContent +=
       ' Распределение уже зафиксировано, поэтому отозвать пожелание нельзя.';
   }
+
+  status.textContent = '';
 }
 
 // Загружаем состояние пользователя
