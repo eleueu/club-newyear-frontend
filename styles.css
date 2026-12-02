@@ -1,0 +1,187 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Montserrat:wght@400;500;600&display=swap');
+
+:root {
+  --navy: #101d32;
+  --navy-light: #1b2c46;
+  --gold: #d8b978;
+  --cream: #f7f0df;
+  --muted: #c9c4b8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at top, #263b58 0%, transparent 65%),
+    var(--navy);
+  color: var(--cream);
+  font-family: 'Montserrat', sans-serif;
+  padding: 28px 16px;
+}
+
+.app {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.decoration {
+  color: var(--gold);
+  font-size: 24px;
+  letter-spacing: 12px;
+  margin-bottom: 12px;
+}
+
+h1 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(42px, 10vw, 58px);
+  font-weight: 600;
+  color: var(--gold);
+  margin: 0;
+}
+
+.header p {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.postcard {
+  background: linear-gradient(145deg, #20334e, #15243a);
+  border: 1px solid rgba(216, 185, 120, 0.65);
+  border-radius: 18px;
+  padding: 28px 22px;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.3);
+}
+
+.postcard h2 {
+  text-align: center;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 34px;
+  font-weight: 500;
+  color: var(--gold);
+  margin: 0 0 26px;
+}
+
+label {
+  display: block;
+  font-size: 13px;
+  color: var(--cream);
+  margin: 20px 0 9px;
+}
+
+textarea,
+input,
+select {
+  display: block;
+  width: 100%;
+  border: 1px solid rgba(216, 185, 120, 0.45);
+  border-radius: 10px;
+  background: rgba(8, 18, 33, 0.55);
+  color: var(--cream);
+  padding: 14px;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+textarea {
+  min-height: 135px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+textarea:focus,
+input:focus,
+select:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(216, 185, 120, 0.12);
+}
+
+textarea::placeholder,
+input::placeholder {
+  color: #9299a4;
+}
+
+select option {
+  background: var(--navy);
+  color: var(--cream);
+}
+
+.counter {
+  text-align: right;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 7px;
+}
+
+.hint {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-top: 8px;
+}
+
+button {
+  width: 100%;
+  margin-top: 28px;
+  padding: 16px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #e4c98f, #bd9652);
+  color: #18243a;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s, filter 0.2s;
+}
+
+button:active {
+  transform: scale(0.98);
+}
+
+button:hover {
+  filter: brightness(1.08);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+#status {
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-top: 16px;
+}
+
+footer {
+  text-align: center;
+  color: var(--gold);
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 20px;
+  margin-top: 25px;
+}
+
+@media (max-width: 380px) {
+  body {
+    padding: 18px 12px;
+  }
+
+  .postcard {
+    padding: 22px 16px;
+  }
+}
