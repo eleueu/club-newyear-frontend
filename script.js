@@ -1,0 +1,468 @@
+
+const tg = window.Telegram?.WebApp;
+
+const API_URL = 'https://club-newyear-backend-production.up.railway.app';
+
+// Позже сюда добавим адреса музыкальных файлов.
+// Например: 'music/winter-01.mp3'
+const musicTracks = [];
+
+const wishInput = document.getElementById('wish');
+const signatureInput = document.getElementById('signature');
+
+const counter = document.getElementById('char-count');
+const sendButton = document.getElementById('send-button');
+
+const wishView = document.getElementById('wish-view');
+const wishFormView = document.getElementById('wish-form-view');
+
+const wishStatus = document.getElementById('wish-status');
+const savedWish = document.getElementById('saved-wish');
+const savedSignature = document.getElementById('saved-signature');
+
+const withdrawButton = document.getElementById('withdraw-button');
+const withdrawConfirm = document.getElementById('withdraw-confirm');
+const confirmWithdrawButton = document.getElementById('confirm-withdraw-button');
+const cancelWithdrawButton = document.getElementById('cancel-withdraw-button');
+const newButton = document.getElementById('new-button');
+const wishBadge = document.getElementById('wish-badge');
+const loading = document.getElementById('loading');
+
+const formNotice = document.getElementById('form-notice');
+const status = document.getElementById('status');
+
+const musicToggle = document.getElementById('music-toggle');
+const musicMessage = document.getElementById('music-message');
+const audio = document.getElementById('background-audio');
+
+let currentTrack = null;
+let musicEnabled = false;
+let currentWish = null;
+
+// Подготавливаем Mini App к работе внутри Telegram
+if (tg) {
+  tg.ready();
+  tg.expand();
+
+  // Красим шапку Telegram в цвет приложения (в старых версиях недоступно)
+  try {
+    tg.setHeaderColor('#000433');
+    tg.setBackgroundColor('#000433');
+  } catch (error) {
+    console.warn(error);
+  }
+}
+
+// Проверяем, что приложение открыто внутри Telegram
+function checkTelegram() {
+  if (!tg || !tg.initData) {
+    status.textContent =
+      'Пожалуйста, откройте приложение через Telegram.';
+    return false;
+  }
+
+  return true;
+}
+
+// Сервер отвечает по-английски, пользователю показываем по-русски
+const errorMessages = {
+  'Telegram authorization required': 'Откройте приложение через Telegram.',
+  'Invalid or expired Telegram authorization':
+    'Сессия устарела. Закройте приложение и откройте снова.',
+  'Wish cannot be empty': 'Сначала напишите пожелание.',
+  'Wish is too long': 'Пожелание должно быть не длиннее 300 символов.',
+  'Signature is too long': 'Подпись должна быть не длиннее 60 символов.',
+  'You already have an active wish': 'У Вас уже есть отправленное пожелание.',
+  'No active wish found': 'Активное пожелание не найдено.',
+  'Wish is already included in the distribution':
+    'Пожелание уже участвует в распределении, отменить его нельзя.'
+};
+
+// Общая функция запросов к API
+async function apiRequest(path, method = 'GET', body = null) {
+  const options = {
+    method,
+    headers: {
+      'Authorization': `tma ${tg.initData}`,
+      'Content-Type': 'application/json'
+    }
+  };
+
+  if (body !== null) {
+    options.body = JSON.stringify(body);
+  }
+
+  const response = await fetch(`${API_URL}${path}`, options);
+
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error('Сервер вернул некорректный ответ.');
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      errorMessages[data.detail] ||
+      'Не удалось выполнить запрос. Попробуйте позже.'
+    );
+  }
+
+  return data;
+}
+
+
+// -------------------------
+// Фоновая музыка
+// -------------------------
+
+function updateMusicButton() {
+  const label = musicEnabled ? 'Выключить музыку' : 'Включить музыку';
+
+  musicToggle.setAttribute('aria-pressed', String(musicEnabled));
+  musicToggle.setAttribute('aria-label', label);
+  musicToggle.classList.toggle('is-playing', musicEnabled);
+}
+
+// Сообщения о музыке показываем рядом с кнопкой
+let musicMessageTimer = null;
+
+function showMusicMessage(message) {
+  clearTimeout(musicMessageTimer);
+  musicMessage.textContent = message;
+  musicMessageTimer = setTimeout(() => {
+    musicMessage.textContent = '';
+  }, 4000);
+}
+
+// Выбираем случайную композицию.
+// Не повторяем предыдущую, если доступно больше одной.
+function chooseRandomTrack() {
+  if (musicTracks.length === 0) {
+    return null;
+  }
+
+  if (musicTracks.length === 1) {
+    return musicTracks[0];
+  }
+
+  const availableTracks = musicTracks.filter(
+    track => track !== currentTrack
+  );
+
+  const tracks = availableTracks.length > 0
+    ? availableTracks
+    : musicTracks;
+
+  return tracks[Math.floor(Math.random() * tracks.length)];
+}
+
+// Запускаем следующую случайную композицию
+async function playNextTrack() {
+  if (!musicEnabled) {
+    return;
+  }
+
+  const nextTrack = chooseRandomTrack();
+
+  if (!nextTrack) {
+    musicEnabled = false;
+    updateMusicButton();
+    showMusicMessage('Музыкальные композиции пока не добавлены.');
+    return;
+  }
+
+  currentTrack = nextTrack;
+  audio.src = nextTrack;
+  audio.load();
+
+  try {
+    await audio.play();
+    musicMessage.textContent = '';
+  } catch (error) {
+    console.error('Не удалось запустить музыку:', error);
+
+    musicEnabled = false;
+    audio.pause();
+    updateMusicButton();
+
+    showMusicMessage('Не удалось включить музыку. Попробуйте ещё раз.');
+  }
+}
+
+// Включение и выключение музыки
+musicToggle.addEventListener('click', async () => {
+  if (musicEnabled) {
+    musicEnabled = false;
+    audio.pause();
+    updateMusicButton();
+    musicMessage.textContent = '';
+    return;
+  }
+
+  if (musicTracks.length === 0) {
+    showMusicMessage('Музыкальные композиции пока не добавлены.');
+    return;
+  }
+
+  musicEnabled = true;
+  updateMusicButton();
+
+  if (audio.src && audio.paused && currentTrack) {
+    try {
+      await audio.play();
+      musicMessage.textContent = '';
+    } catch (error) {
+      console.error('Не удалось продолжить музыку:', error);
+
+      musicEnabled = false;
+      updateMusicButton();
+
+      showMusicMessage('Не удалось включить музыку. Попробуйте ещё раз.');
+    }
+  } else {
+    await playNextTrack();
+  }
+});
+
+// Когда композиция заканчивается, запускаем следующую
+audio.addEventListener('ended', () => {
+  if (musicEnabled) {
+    playNextTrack();
+  }
+});
+
+// Если файл не удалось загрузить
+audio.addEventListener('error', () => {
+  if (!musicEnabled) {
+    return;
+  }
+
+  console.error('Ошибка загрузки музыкального файла:', audio.src);
+
+  musicEnabled = false;
+  audio.pause();
+  updateMusicButton();
+
+  showMusicMessage('Не удалось загрузить музыкальную композицию.');
+});
+
+// При открытии приложения музыка выключена
+updateMusicButton();
+
+
+// -------------------------
+// Пожелания
+// -------------------------
+
+// Поле растёт вместе с текстом, чтобы линейки не прокручивались
+function resizeWishInput() {
+  const style = getComputedStyle(wishInput);
+  const row = parseFloat(style.lineHeight);
+  const padding =
+    parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+
+  wishInput.style.height = '';
+  const rows = Math.ceil((wishInput.scrollHeight - padding - 1) / row);
+  wishInput.style.height = `${Math.max(9, rows) * row + padding}px`;
+}
+
+// Обновление счётчика символов
+wishInput.addEventListener('input', () => {
+  counter.textContent = wishInput.value.length;
+  resizeWishInput();
+});
+
+// Прячем всё, что относится к конкретному экрану
+function resetScreen() {
+  loading.hidden = true;
+  wishView.hidden = true;
+  wishFormView.hidden = true;
+  wishBadge.hidden = true;
+  sendButton.hidden = true;
+  withdrawButton.hidden = true;
+  newButton.hidden = true;
+  withdrawConfirm.hidden = true;
+  formNotice.textContent = '';
+  status.textContent = '';
+}
+
+// Показываем форму
+function showForm(message = '') {
+  resetScreen();
+  wishFormView.hidden = false;
+  sendButton.hidden = false;
+  formNotice.textContent = message;
+  resizeWishInput();
+}
+
+// Показываем сохранённое пожелание
+function showWish(wish) {
+  currentWish = wish;
+  resetScreen();
+  wishView.hidden = false;
+
+  savedWish.textContent = wish.text || '';
+
+  savedSignature.textContent = wish.signature ||
+    'От анонимного участника Клуба классической музыки МГУ';
+  savedSignature.classList.toggle('is-signed', Boolean(wish.signature));
+
+  const statusNames = {
+    pending: 'Ожидает модерации',
+    approved: 'Одобрено',
+    rejected: 'Отклонено'
+  };
+
+  wishBadge.textContent = statusNames[wish.status];
+  wishBadge.className = `badge ${wish.status}`;
+  wishBadge.hidden = false;
+
+  if (wish.status === 'rejected') {
+    newButton.hidden = false;
+    formNotice.textContent =
+      'Пожелание не прошло модерацию. Вы можете написать новое.';
+  } else if (wish.can_withdraw) {
+    withdrawButton.hidden = false;
+  } else {
+    formNotice.textContent =
+      'Распределение уже зафиксировано, поэтому отменить отправку нельзя.';
+  }
+}
+
+// Загружаем состояние пользователя
+async function loadMyWish() {
+  if (!tg || !tg.initData) {
+    showForm();
+    checkTelegram();
+    return;
+  }
+
+  try {
+    const data = await apiRequest('/api/my-wish');
+    const wish = data.wish;
+
+    if (!wish) {
+      showForm();
+    } else if (['pending', 'approved', 'rejected'].includes(wish.status)) {
+      showWish(wish);
+    } else if (wish.status === 'withdrawn') {
+      showForm(
+        'Предыдущее пожелание отозвано. Чтобы получить открытку 31 декабря, отправьте новое.'
+      );
+    } else {
+      showForm();
+    }
+
+  } catch (error) {
+    console.error(error);
+    loading.hidden = true;
+    status.textContent =
+      error.message || 'Не удалось загрузить пожелание. Попробуйте позже.';
+  }
+}
+
+
+// Отправка нового пожелания
+sendButton.addEventListener('click', async () => {
+  const text = wishInput.value.trim();
+  const signature = signatureInput.value.trim();
+
+  if (!text) {
+    status.textContent = 'Сначала напишите пожелание.';
+    return;
+  }
+
+  if (text.length > 300) {
+    status.textContent =
+      'Пожелание должно быть не длиннее 300 символов.';
+    return;
+  }
+
+  if (signature.length > 60) {
+    status.textContent =
+      'Подпись должна быть не длиннее 60 символов.';
+    return;
+  }
+
+  if (!checkTelegram()) {
+    return;
+  }
+
+  sendButton.disabled = true;
+  status.textContent = 'Отправляем пожелание…';
+
+  try {
+    await apiRequest('/api/wishes', 'POST', {
+      text,
+      signature: signature || null
+    });
+
+    wishInput.value = '';
+    signatureInput.value = '';
+    counter.textContent = '0';
+
+    await loadMyWish();
+
+  } catch (error) {
+    console.error(error);
+    status.textContent =
+      error.message || 'Не удалось отправить пожелание.';
+  } finally {
+    sendButton.disabled = false;
+  }
+});
+
+
+// Новое пожелание после отклонённого
+newButton.addEventListener('click', () => {
+  showForm();
+});
+
+// Показываем подтверждение отзыва
+withdrawButton.addEventListener('click', () => {
+  withdrawButton.hidden = true;
+  withdrawConfirm.hidden = false;
+  withdrawConfirm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+
+// Отменяем отзыв
+cancelWithdrawButton.addEventListener('click', () => {
+  withdrawConfirm.hidden = true;
+  withdrawButton.hidden = false;
+});
+
+// Подтверждаем отзыв
+confirmWithdrawButton.addEventListener('click', async () => {
+  if (!checkTelegram()) {
+    return;
+  }
+
+  confirmWithdrawButton.disabled = true;
+  status.textContent = 'Отзываем пожелание…';
+
+  try {
+    await apiRequest('/api/withdraw', 'POST');
+
+    await loadMyWish();
+
+  } catch (error) {
+    console.error(error);
+    status.textContent =
+      error.message || 'Не удалось отозвать пожелание.';
+  } finally {
+    confirmWithdrawButton.disabled = false;
+  }
+});
+
+
+// При открытии Mini App загружаем пожелание
+loadMyWish();
+
+// После загрузки рукописного шрифта пересчитываем высоту поля
+document.fonts?.ready.then(() => {
+  if (!wishFormView.hidden) {
+    resizeWishInput();
+  }
+});

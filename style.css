@@ -1,0 +1,348 @@
+/* Файлы шрифтов лежат рядом с этим файлом */
+@font-face {
+  font-family: 'PP Right Gothic';
+  src: url('rightgothic.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Florisel Script';
+  src: url('florisel.woff2') format('woff2');
+  font-display: swap;
+}
+
+:root {
+  --navy: #000433;
+  --glow: rgba(244, 196, 145, 0.8);
+  --paper: #ffeccf;
+  --ink: #000000;
+  --muted: rgba(0, 0, 0, 0.5);
+  --line: #413c5b;
+  --red: #ff2a02;
+
+  /* Шрифты меняются только здесь */
+  --font-text: 'PP Right Gothic', 'Literata', Georgia, serif;
+  --font-hand: 'Florisel Script', 'Great Vibes', cursive;
+
+  --row: 28px;          /* расстояние между линейками */
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html { background: var(--navy); }
+
+body {
+  margin: 0;
+  overflow-x: hidden;
+  background: var(--navy);
+  color: #fff;
+  font-family: var(--font-text);
+}
+
+h1, h2, h3, p { margin: 0; }
+
+.app {
+  position: relative;
+  width: 100%;
+  max-width: 393px;
+  margin: 0 auto;
+  padding: 54px clamp(22px, 10vw, 40px) 15px;
+}
+
+/* ---------- Музыка ---------- */
+
+.music-toggle {
+  position: absolute;
+  top: 12px;
+  right: 24px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.music-toggle img { display: block; }
+.music-toggle .icon-on,
+.music-toggle.is-playing .icon-off { display: none; }
+.music-toggle.is-playing .icon-on { display: block; }
+
+.music-message {
+  position: absolute;
+  top: 8px;
+  left: 20px;
+  right: 76px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--paper);
+}
+
+/* ---------- Шапка ---------- */
+
+.header { text-align: center; }
+
+/* картинка со свечением больше самого заголовка, поэтому выходит за края */
+.header h1 {
+  position: relative;
+  height: 68px;
+  line-height: 0;
+}
+
+.header h1 img {
+  position: absolute;
+  top: 30px;
+  left: calc(50% + 2px);
+  width: 98.2vw;
+  max-width: 386px;
+  height: auto;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.header p {
+  position: relative;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.1;
+  text-shadow: 0 0 15px var(--glow), 0 0 20px #f5e9d3;
+}
+
+/* ---------- Открытка-марка ---------- */
+
+.postcard-wrap {
+  position: relative;
+  margin-top: 32px;
+}
+
+.postcard {
+  position: relative;
+  min-height: 464px;
+  padding: 32px clamp(24px, 10vw, 40px) 31px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Зубчики марки: кружки цвета фона по краям */
+.postcard::before,
+.postcard::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  --hole: radial-gradient(circle closest-side, var(--navy) 95%, transparent 100%);
+}
+
+.postcard::before {
+  inset: -6.5px -10.5px;
+  background:
+    var(--hole) left top / 21px 13px,
+    var(--hole) left bottom / 21px 13px;
+  background-repeat: round no-repeat;
+}
+
+.postcard::after {
+  inset: -10.5px -6.5px;
+  background:
+    var(--hole) left top / 13px 21px,
+    var(--hole) right top / 13px 21px;
+  background-repeat: no-repeat round;
+}
+
+.postcard h2,
+.postcard h3 {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.subtitle {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.1;
+  color: var(--muted);
+}
+
+/* Линованное поле: общее для ввода и просмотра */
+.lines {
+  display: block;
+  width: calc(100% + 16px);
+  min-height: calc(var(--row) * 9 + 16px);
+  margin: -3px -8px -5px;
+  padding: 8px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background:
+    linear-gradient(
+      to bottom,
+      transparent calc(var(--row) - 0.5px),
+      var(--line) calc(var(--row) - 0.5px)
+    )
+    8px -1px / calc(100% - 16px) var(--row) repeat-y;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 24px;
+  line-height: var(--row);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+textarea.lines {
+  height: calc(var(--row) * 9 + 16px);
+  overflow: hidden;
+  resize: none;
+  caret-color: var(--red);
+}
+
+.counter {
+  position: relative;
+  text-align: right;
+  font-size: 12px;
+  line-height: 1.1;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.divider {
+  height: 1px;
+  margin: 31px 0 13px;
+  background: var(--red);
+}
+
+/* ---------- Подпись ---------- */
+
+.signature-field {
+  position: relative;
+  min-height: 26px;
+  margin-top: 4px;
+}
+
+.signature-field label,
+.signature-saved {
+  display: block;
+  font-size: 12px;
+  line-height: 1.1;
+  color: var(--muted);
+}
+
+.signature-saved { max-width: 220px; margin-top: 4px; min-height: 26px; }
+
+.signature-saved.is-signed {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 24px;
+  line-height: 26px;
+  overflow-wrap: anywhere;
+}
+
+/* поле лежит поверх подсказки; подсказка прячется при вводе */
+.signature-field input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 24px;
+  caret-color: var(--red);
+}
+
+.signature-field input:focus,
+.signature-field input:not(:placeholder-shown) {
+  border-bottom-color: var(--line);
+}
+
+.signature-field input:focus + label,
+.signature-field input:not(:placeholder-shown) + label {
+  visibility: hidden;
+}
+
+.loading {
+  padding-top: 180px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ---------- Плашки статуса ---------- */
+
+.badge {
+  position: absolute;
+  z-index: 2;
+  top: -5px;
+  right: -18px;
+  padding: 0 12px;
+  border: 0.5px solid var(--navy);
+  border-radius: 16px;
+  color: var(--navy);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 34px;
+  white-space: nowrap;
+  transform: rotate(8deg);
+  filter: drop-shadow(0 0 7.5px var(--glow));
+}
+
+.badge.pending  { background: #e2e2e2; }
+.badge.approved { background: #63d666; }
+.badge.rejected { background: #fa6967; }
+
+/* ---------- Кнопки и сообщения ---------- */
+
+.action {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 32px;
+  padding: 8px 12px;
+  border: 0.5px solid rgba(255, 255, 255, 0.7);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.01);
+  color: #fff;
+  font-family: var(--font-text);
+  font-size: clamp(17px, 5.1vw, 20px);
+  font-weight: 500;
+  box-shadow: 0 0 15px var(--glow);
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.action:active { transform: scale(0.98); }
+.action:disabled { opacity: 0.6; cursor: not-allowed; }
+.action:focus-visible,
+.music-toggle:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+
+.confirm {
+  margin-top: 28px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.confirm .action { margin-top: 16px; }
+.action.secondary { box-shadow: none; }
+
+.notice {
+  margin-top: 22px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--paper);
+}
+
+.notice:empty { display: none; }
+
+footer {
+  margin-top: 5px;
+  text-align: center;
+  line-height: 0;
+}
