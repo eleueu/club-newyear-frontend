@@ -1,4 +1,3 @@
-
 const tg = window.Telegram?.WebApp;
 
 const API_URL = 'https://club-newyear-backend-production.up.railway.app';
@@ -34,6 +33,9 @@ const status = document.getElementById('status');
 const musicToggle = document.getElementById('music-toggle');
 const musicMessage = document.getElementById('music-message');
 const audio = document.getElementById('background-audio');
+
+const successModal = document.getElementById('success-modal');
+const successClose = document.getElementById('success-close');
 
 let currentTrack = null;
 let musicEnabled = false;
@@ -253,6 +255,46 @@ updateMusicButton();
 
 
 // -------------------------
+// Модал успешной отправки
+// -------------------------
+
+function showSuccessModal() {
+  successModal.hidden = false;
+
+  // тактильный отклик, если доступен
+  try {
+    tg?.HapticFeedback?.notificationOccurred('success');
+  } catch (error) {
+    // старые версии Telegram могут не поддерживать
+    console.warn(error);
+  }
+
+  // фокус на кнопке — для доступности и клавиатуры
+  successClose.focus();
+}
+
+function hideSuccessModal() {
+  successModal.hidden = true;
+}
+
+successClose.addEventListener('click', hideSuccessModal);
+
+// клик по затемнённому фону закрывает окно
+successModal.addEventListener('click', (event) => {
+  if (event.target === successModal) {
+    hideSuccessModal();
+  }
+});
+
+// Esc закрывает окно
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !successModal.hidden) {
+    hideSuccessModal();
+  }
+});
+
+
+// -------------------------
 // Пожелания
 // -------------------------
 
@@ -404,6 +446,9 @@ sendButton.addEventListener('click', async () => {
     counter.textContent = '0';
 
     await loadMyWish();
+
+    // Показываем поздравление поверх обновлённого экрана
+    showSuccessModal();
 
   } catch (error) {
     console.error(error);
