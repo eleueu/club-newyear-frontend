@@ -7,18 +7,30 @@
   <meta name="theme-color" content="#17243a">
   <title>Новогодняя почта Клуба классической музыки МГУ</title>
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=5">
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="script.js" defer></script>
+  <script src="script.js?v=5" defer></script>
 </head>
 
 <body>
   <main class="app">
     <header class="header">
       <div class="decoration">✦ ❄ ✦</div>
+
       <h1>Новогодняя почта</h1>
       <p>Клуба классической музыки МГУ</p>
+
+      <button
+        id="music-toggle"
+        class="music-toggle"
+        type="button"
+        aria-label="Включить музыку"
+        aria-pressed="false"
+      >
+        <span id="music-icon" aria-hidden="true">♫</span>
+        <span id="music-label">Включить музыку</span>
+      </button>
     </header>
 
     <section class="postcard" id="postcard">
@@ -32,7 +44,6 @@
         <div class="wish-details">
           <p id="saved-wish"></p>
           <p id="saved-signature"></p>
-          <p id="saved-track"></p>
         </div>
 
         <p id="withdraw-notice" class="hint" hidden>
@@ -89,16 +100,6 @@
           Подпись увидит получатель. Можно оставить поле пустым.
         </p>
 
-        <label for="track">
-          Выберите музыкальное сопровождение открытки
-        </label>
-
-        <select id="track">
-          <option value="track1">Музыка № 1</option>
-          <option value="track2">Музыка № 2</option>
-          <option value="track3">Музыка № 3</option>
-        </select>
-
         <button id="send-button" type="button">
           Отправить пожелание
         </button>
@@ -113,5 +114,7 @@
       <p>Пусть музыка объединяет сердца</p>
     </footer>
   </main>
+
+  <audio id="background-audio" preload="none"></audio>
 </body>
 </html>
