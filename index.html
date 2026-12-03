@@ -9,26 +9,26 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Literata:opsz,wght@7..72,400;7..72,500&display=swap">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="script.js?v=9" defer></script>
+  <script src="script.js?v=10" defer></script>
 </head>
 
 <body>
-  <main class="app">
-    <button
-      id="music-toggle"
-      class="music-toggle"
-      type="button"
-      aria-label="Включить музыку"
-      aria-pressed="false"
-    >
-      <img class="icon-off" src="no_volume.svg?v=9" width="44" height="44" alt="">
-      <img class="icon-on" src="volume.svg?v=9" width="44" height="44" alt="">
-    </button>
-    <p id="music-message" class="music-message" role="status"></p>
+  <button
+    id="music-toggle"
+    class="music-toggle"
+    type="button"
+    aria-label="Включить музыку"
+    aria-pressed="false"
+  >
+    <img class="icon-off" src="no_volume.svg?v=9" width="44" height="44" alt="">
+    <img class="icon-on" src="volume.svg?v=9" width="44" height="44" alt="">
+  </button>
+  <p id="music-message" class="music-message" role="status"></p>
 
+  <main class="app">
     <header class="header">
       <h1>
         <img src="title.png?v=9" width="386" height="106" alt="Новогодняя почта">
@@ -104,6 +104,22 @@
       <img src="logo.png?v=8" width="130" height="92" alt="Клуб классической музыки МГУ">
     </footer>
   </main>
+
+  <!-- Модал успешной отправки -->
+  <div id="success-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="success-title">
+      <h2 id="success-title">Пожелание отправлено!</h2>
+      <p>
+        Мы скоро его прочитаем — и Вы станете участником Новогодней почты.
+      </p>
+      <p>
+        31 декабря Вас будет ждать открытка от другого участника Клуба.
+      </p>
+      <button id="success-close" class="action" type="button">
+        Хорошо
+      </button>
+    </div>
+  </div>
 
   <audio id="background-audio" preload="none"></audio>
 </body>
