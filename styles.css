@@ -13,6 +13,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -82,8 +86,7 @@ label {
 }
 
 textarea,
-input,
-select {
+input {
   display: block;
   width: 100%;
   border: 1px solid rgba(216, 185, 120, 0.45);
@@ -103,8 +106,7 @@ textarea {
 }
 
 textarea:focus,
-input:focus,
-select:focus {
+input:focus {
   border-color: var(--gold);
   box-shadow: 0 0 0 2px rgba(216, 185, 120, 0.12);
 }
@@ -112,11 +114,6 @@ select:focus {
 textarea::placeholder,
 input::placeholder {
   color: #9299a4;
-}
-
-select option {
-  background: var(--navy);
-  color: var(--cream);
 }
 
 .counter {
@@ -159,6 +156,39 @@ button:hover {
 button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* Кнопка фоновой музыки */
+
+.music-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: auto;
+  min-height: 40px;
+  margin-top: 18px;
+  padding: 9px 16px;
+  border: 1px solid rgba(216, 185, 120, 0.65);
+  border-radius: 24px;
+  background: rgba(8, 18, 33, 0.35);
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.music-toggle:hover {
+  background: rgba(216, 185, 120, 0.1);
+  filter: none;
+}
+
+.music-toggle.is-playing {
+  background: rgba(216, 185, 120, 0.16);
+}
+
+#music-icon {
+  font-size: 18px;
+  line-height: 1;
 }
 
 #status {
