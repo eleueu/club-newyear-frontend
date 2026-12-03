@@ -1,4 +1,3 @@
-
 const tg = window.Telegram?.WebApp;
 
 const API_URL = 'https://club-newyear-backend-production.up.railway.app';
@@ -24,14 +23,15 @@ const withdrawButton = document.getElementById('withdraw-button');
 const withdrawConfirm = document.getElementById('withdraw-confirm');
 const confirmWithdrawButton = document.getElementById('confirm-withdraw-button');
 const cancelWithdrawButton = document.getElementById('cancel-withdraw-button');
-const withdrawNotice = document.getElementById('withdraw-notice');
+const newButton = document.getElementById('new-button');
+const wishBadge = document.getElementById('wish-badge');
+const loading = document.getElementById('loading');
 
 const formNotice = document.getElementById('form-notice');
 const status = document.getElementById('status');
 
 const musicToggle = document.getElementById('music-toggle');
-const musicIcon = document.getElementById('music-icon');
-const musicLabel = document.getElementById('music-label');
+const musicMessage = document.getElementById('music-message');
 const audio = document.getElementById('background-audio');
 
 let currentTrack = null;
@@ -42,6 +42,14 @@ let currentWish = null;
 if (tg) {
   tg.ready();
   tg.expand();
+
+  // Красим шапку Telegram в цвет приложения (в старых версиях недоступно)
+  try {
+    tg.setHeaderColor('#000433');
+    tg.setBackgroundColor('#000433');
+  } catch (error) {
+    console.warn(error);
+  }
 }
 
 // Проверяем, что приложение открыто внутри Telegram
@@ -54,6 +62,20 @@ function checkTelegram() {
 
   return true;
 }
+
+// Сервер отвечает по-английски, пользователю показываем по-русски
+const errorMessages = {
+  'Telegram authorization required': 'Откройте приложение через Telegram.',
+  'Invalid or expired Telegram authorization':
+    'Сессия устарела. Закройте приложение и откройте снова.',
+  'Wish cannot be empty': 'Сначала напишите пожелание.',
+  'Wish is too long': 'Пожелание должно быть не длиннее 300 символов.',
+  'Signature is too long': 'Подпись должна быть не длиннее 60 символов.',
+  'You already have an active wish': 'У Вас уже есть отправленное пожелание.',
+  'No active wish found': 'Активное пожелание не найдено.',
+  'Wish is already included in the distribution':
+    'Пожелание уже участвует в распределении, отменить его нельзя.'
+};
 
 // Общая функция запросов к API
 async function apiRequest(path, method = 'GET', body = null) {
@@ -81,7 +103,8 @@ async function apiRequest(path, method = 'GET', body = null) {
 
   if (!response.ok) {
     throw new Error(
-      data.detail || 'Не удалось выполнить запрос. Попробуйте позже.'
+      errorMessages[data.detail] ||
+      'Не удалось выполнить запрос. Попробуйте позже.'
     );
   }
 
@@ -94,19 +117,22 @@ async function apiRequest(path, method = 'GET', body = null) {
 // -------------------------
 
 function updateMusicButton() {
-  musicToggle.setAttribute('aria-pressed', String(musicEnabled));
+  const label = musicEnabled ? 'Выключить музыку' : 'Включить музыку';
 
-  if (musicEnabled) {
-    musicIcon.textContent = '♫';
-    musicLabel.textContent = 'Выключить музыку';
-    musicToggle.setAttribute('aria-label', 'Выключить музыку');
-    musicToggle.classList.add('is-playing');
-  } else {
-    musicIcon.textContent = '♪';
-    musicLabel.textContent = 'Включить музыку';
-    musicToggle.setAttribute('aria-label', 'Включить музыку');
-    musicToggle.classList.remove('is-playing');
-  }
+  musicToggle.setAttribute('aria-pressed', String(musicEnabled));
+  musicToggle.setAttribute('aria-label', label);
+  musicToggle.classList.toggle('is-playing', musicEnabled);
+}
+
+// Сообщения о музыке показываем рядом с кнопкой
+let musicMessageTimer = null;
+
+function showMusicMessage(message) {
+  clearTimeout(musicMessageTimer);
+  musicMessage.textContent = message;
+  musicMessageTimer = setTimeout(() => {
+    musicMessage.textContent = '';
+  }, 4000);
 }
 
 // Выбираем случайную композицию.
@@ -142,7 +168,7 @@ async function playNextTrack() {
   if (!nextTrack) {
     musicEnabled = false;
     updateMusicButton();
-    status.textContent = 'Музыкальные композиции пока не добавлены.';
+    showMusicMessage('Музыкальные композиции пока не добавлены.');
     return;
   }
 
@@ -152,7 +178,7 @@ async function playNextTrack() {
 
   try {
     await audio.play();
-    status.textContent = '';
+    musicMessage.textContent = '';
   } catch (error) {
     console.error('Не удалось запустить музыку:', error);
 
@@ -160,8 +186,7 @@ async function playNextTrack() {
     audio.pause();
     updateMusicButton();
 
-    status.textContent =
-      'Не удалось включить музыку. Попробуйте ещё раз.';
+    showMusicMessage('Не удалось включить музыку. Попробуйте ещё раз.');
   }
 }
 
@@ -171,13 +196,12 @@ musicToggle.addEventListener('click', async () => {
     musicEnabled = false;
     audio.pause();
     updateMusicButton();
-    status.textContent = '';
+    musicMessage.textContent = '';
     return;
   }
 
   if (musicTracks.length === 0) {
-    status.textContent =
-      'Музыкальные композиции пока не добавлены.';
+    showMusicMessage('Музыкальные композиции пока не добавлены.');
     return;
   }
 
@@ -187,15 +211,14 @@ musicToggle.addEventListener('click', async () => {
   if (audio.src && audio.paused && currentTrack) {
     try {
       await audio.play();
-      status.textContent = '';
+      musicMessage.textContent = '';
     } catch (error) {
       console.error('Не удалось продолжить музыку:', error);
 
       musicEnabled = false;
       updateMusicButton();
 
-      status.textContent =
-        'Не удалось включить музыку. Попробуйте ещё раз.';
+      showMusicMessage('Не удалось включить музыку. Попробуйте ещё раз.');
     }
   } else {
     await playNextTrack();
@@ -221,8 +244,7 @@ audio.addEventListener('error', () => {
   audio.pause();
   updateMusicButton();
 
-  status.textContent =
-    'Не удалось загрузить музыкальную композицию.';
+  showMusicMessage('Не удалось загрузить музыкальную композицию.');
 });
 
 // При открытии приложения музыка выключена
@@ -233,88 +255,105 @@ updateMusicButton();
 // Пожелания
 // -------------------------
 
+// Поле растёт вместе с текстом, чтобы линейки не прокручивались
+function resizeWishInput() {
+  const row = parseFloat(getComputedStyle(wishInput).lineHeight);
+
+  wishInput.style.height = '';
+  const rows = Math.ceil((wishInput.scrollHeight - 1) / row);
+  wishInput.style.height = `${Math.max(9, rows) * row}px`;
+}
+
 // Обновление счётчика символов
 wishInput.addEventListener('input', () => {
   counter.textContent = wishInput.value.length;
+  resizeWishInput();
 });
+
+// Прячем всё, что относится к конкретному экрану
+function resetScreen() {
+  loading.hidden = true;
+  wishView.hidden = true;
+  wishFormView.hidden = true;
+  wishBadge.hidden = true;
+  sendButton.hidden = true;
+  withdrawButton.hidden = true;
+  newButton.hidden = true;
+  withdrawConfirm.hidden = true;
+  formNotice.textContent = '';
+  status.textContent = '';
+}
 
 // Показываем форму
 function showForm(message = '') {
-  wishView.hidden = true;
+  resetScreen();
   wishFormView.hidden = false;
+  sendButton.hidden = false;
   formNotice.textContent = message;
-  status.textContent = '';
+  resizeWishInput();
 }
 
 // Показываем сохранённое пожелание
 function showWish(wish) {
   currentWish = wish;
-
-  wishFormView.hidden = true;
+  resetScreen();
   wishView.hidden = false;
 
   savedWish.textContent = wish.text || '';
 
-  savedSignature.textContent = wish.signature
-    ? `От кого: ${wish.signature}`
-    : 'Подпись не указана';
+  savedSignature.textContent = wish.signature ||
+    'От анонимного участника Клуба классической музыки МГУ';
+  savedSignature.classList.toggle('is-signed', Boolean(wish.signature));
 
   const statusNames = {
-    pending: 'Ваше пожелание ожидает модерации.',
-    approved: 'Ваше пожелание одобрено!'
+    pending: 'Ожидает модерации',
+    approved: 'Одобрено',
+    rejected: 'Отклонено'
   };
 
-  wishStatus.textContent =
-    statusNames[wish.status] || 'Ваше пожелание сохранено.';
+  wishBadge.textContent = statusNames[wish.status];
+  wishBadge.className = `badge ${wish.status}`;
+  wishBadge.hidden = false;
 
-  withdrawButton.hidden = !wish.can_withdraw;
-  withdrawConfirm.hidden = true;
-
-  withdrawNotice.hidden = !wish.can_withdraw;
-
-  if (!wish.can_withdraw) {
-    wishStatus.textContent +=
-      ' Распределение уже зафиксировано, поэтому отозвать пожелание нельзя.';
+  if (wish.status === 'rejected') {
+    newButton.hidden = false;
+    formNotice.textContent =
+      'Пожелание не прошло модерацию. Вы можете написать новое.';
+  } else if (wish.can_withdraw) {
+    withdrawButton.hidden = false;
+  } else {
+    formNotice.textContent =
+      'Распределение уже зафиксировано, поэтому отменить отправку нельзя.';
   }
-
-  status.textContent = '';
 }
 
 // Загружаем состояние пользователя
 async function loadMyWish() {
-  if (!checkTelegram()) {
+  if (!tg || !tg.initData) {
     showForm();
+    checkTelegram();
     return;
   }
 
   try {
     const data = await apiRequest('/api/my-wish');
-
-    if (!data.wish) {
-      showForm();
-      return;
-    }
-
     const wish = data.wish;
 
-    if (wish.status === 'pending' || wish.status === 'approved') {
+    if (!wish) {
+      showForm();
+    } else if (['pending', 'approved', 'rejected'].includes(wish.status)) {
       showWish(wish);
     } else if (wish.status === 'withdrawn') {
       showForm(
-        'Предыдущее пожелание отозвано. Если Вы хотите получить открытку 31 декабря, отправьте новое пожелание.'
-      );
-    } else if (wish.status === 'rejected') {
-      showForm(
-        'Предыдущее пожелание не прошло модерацию. Вы можете отправить новое.'
+        'Предыдущее пожелание отозвано. Чтобы получить открытку 31 декабря, отправьте новое.'
       );
     } else {
       showForm();
     }
 
-    status.textContent = '';
-
   } catch (error) {
     console.error(error);
+    loading.hidden = true;
     status.textContent =
       error.message || 'Не удалось загрузить пожелание. Попробуйте позже.';
   }
@@ -360,8 +399,6 @@ sendButton.addEventListener('click', async () => {
     signatureInput.value = '';
     counter.textContent = '0';
 
-    status.textContent = 'Пожелание успешно отправлено!';
-
     await loadMyWish();
 
   } catch (error) {
@@ -374,14 +411,22 @@ sendButton.addEventListener('click', async () => {
 });
 
 
+// Новое пожелание после отклонённого
+newButton.addEventListener('click', () => {
+  showForm();
+});
+
 // Показываем подтверждение отзыва
 withdrawButton.addEventListener('click', () => {
+  withdrawButton.hidden = true;
   withdrawConfirm.hidden = false;
+  withdrawConfirm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
 
 // Отменяем отзыв
 cancelWithdrawButton.addEventListener('click', () => {
   withdrawConfirm.hidden = true;
+  withdrawButton.hidden = false;
 });
 
 // Подтверждаем отзыв
@@ -395,8 +440,6 @@ confirmWithdrawButton.addEventListener('click', async () => {
 
   try {
     await apiRequest('/api/withdraw', 'POST');
-
-    status.textContent = 'Пожелание отозвано.';
 
     await loadMyWish();
 
