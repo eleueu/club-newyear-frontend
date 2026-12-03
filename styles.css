@@ -1,217 +1,324 @@
-
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Montserrat:wght@400;500;600&display=swap');
-
 :root {
-  --navy: #101d32;
-  --navy-light: #1b2c46;
-  --gold: #d8b978;
-  --cream: #f7f0df;
-  --muted: #c9c4b8;
+  --navy: #000433;
+  --button: #030735;
+  --paper: #ffeccf;
+  --ink: #000000;
+  --muted: #908475;
+  --line: #666171;
+  --red: #ff2a02;
+
+  /* Шрифты меняются только здесь */
+  --font-text: 'Literata', Georgia, serif;
+  --font-hand: 'Great Vibes', cursive;
+
+  --row: 28px;          /* расстояние между линейками */
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
-[hidden] {
-  display: none !important;
-}
+[hidden] { display: none !important; }
+
+html { background: var(--navy); }
 
 body {
   margin: 0;
-  min-height: 100vh;
-  background:
-    radial-gradient(ellipse at top, #263b58 0%, transparent 65%),
-    var(--navy);
-  color: var(--cream);
-  font-family: 'Montserrat', sans-serif;
-  padding: 28px 16px;
+  overflow-x: hidden;
+  background: var(--navy);
+  color: #fff;
+  font-family: var(--font-text);
 }
+
+h1, h2, h3, p { margin: 0; }
 
 .app {
+  position: relative;
   width: 100%;
-  max-width: 520px;
+  max-width: 393px;
   margin: 0 auto;
+  padding: 54px clamp(22px, 10vw, 40px) 27px;
 }
 
-.header {
-  text-align: center;
-  margin-bottom: 28px;
+/* ---------- Музыка ---------- */
+
+.music-toggle {
+  position: absolute;
+  top: 16px;
+  right: 25px;
+  width: 44px;
+  height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: #8b8da6;
+  cursor: pointer;
 }
 
-.decoration {
-  color: var(--gold);
-  font-size: 24px;
-  letter-spacing: 12px;
-  margin-bottom: 12px;
+.music-toggle svg { display: block; width: 24px; height: 24px; }
+.music-toggle.is-playing { color: var(--paper); }
+.music-toggle.is-playing .music-off { display: none; }
+
+.music-message {
+  position: absolute;
+  top: 8px;
+  left: 20px;
+  right: 76px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--paper);
 }
 
-h1 {
-  font-family: 'Cormorant Garamond', serif;
-  font-size: clamp(42px, 10vw, 58px);
-  font-weight: 600;
-  color: var(--gold);
-  margin: 0;
+/* ---------- Шапка ---------- */
+
+.header { text-align: center; }
+
+/* заголовок чуть шире открытки, как в макете */
+.header h1 {
+  width: 88.3vw;
+  max-width: 347px;
+  margin-left: 50%;
+  transform: translateX(-50%);
+  line-height: 0;
 }
+
+.header h1 img { width: 100%; height: auto; }
 
 .header p {
-  color: var(--muted);
-  font-size: 12px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
+  position: relative;
+  margin-top: -6px;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 22px;
+  text-shadow: 0 0 14px rgba(255, 236, 207, 0.65);
+}
+
+/* ---------- Открытка-марка ---------- */
+
+.postcard-wrap {
+  position: relative;
+  margin-top: 32px;
 }
 
 .postcard {
-  background: linear-gradient(145deg, #20334e, #15243a);
-  border: 1px solid rgba(216, 185, 120, 0.65);
-  border-radius: 18px;
-  padding: 28px 22px;
-  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.3);
+  position: relative;
+  min-height: 464px;
+  padding: 30px clamp(24px, 10vw, 40px) 32px;
+  background: var(--paper);
+  color: var(--ink);
 }
 
-.postcard h2 {
-  text-align: center;
-  font-family: 'Cormorant Garamond', serif;
-  font-size: 34px;
+/* Зубчики марки: кружки цвета фона по краям */
+.postcard::before,
+.postcard::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  --hole: radial-gradient(circle closest-side, var(--navy) 95%, transparent 100%);
+}
+
+.postcard::before {
+  inset: -6.5px -10.5px;
+  background:
+    var(--hole) left top / 21px 13px,
+    var(--hole) left bottom / 21px 13px;
+  background-repeat: round no-repeat;
+}
+
+.postcard::after {
+  inset: -10.5px -6.5px;
+  background:
+    var(--hole) left top / 13px 21px,
+    var(--hole) right top / 13px 21px;
+  background-repeat: no-repeat round;
+}
+
+.postcard h2,
+.postcard h3 {
+  font-size: 16px;
   font-weight: 500;
-  color: var(--gold);
-  margin: 0 0 26px;
+  line-height: 20px;
 }
 
-label {
+.subtitle {
   display: block;
-  font-size: 13px;
-  color: var(--cream);
-  margin: 20px 0 9px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
 }
 
-textarea,
-input {
+/* Линованное поле: общее для ввода и просмотра */
+.lines {
   display: block;
   width: 100%;
-  border: 1px solid rgba(216, 185, 120, 0.45);
-  border-radius: 10px;
-  background: rgba(8, 18, 33, 0.55);
-  color: var(--cream);
-  padding: 14px;
-  font: inherit;
-  font-size: 14px;
+  min-height: calc(var(--row) * 9);
+  margin: -3px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   outline: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(var(--row) - 1px),
+    var(--line) calc(var(--row) - 1px) var(--row)
+  );
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 20px;
+  line-height: var(--row);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-textarea {
-  min-height: 135px;
-  resize: vertical;
-  line-height: 1.6;
-}
-
-textarea:focus,
-input:focus {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 2px rgba(216, 185, 120, 0.12);
-}
-
-textarea::placeholder,
-input::placeholder {
-  color: #9299a4;
+textarea.lines {
+  height: calc(var(--row) * 9);
+  overflow: hidden;
+  resize: none;
+  caret-color: var(--red);
 }
 
 .counter {
+  margin-top: 10px;
   text-align: right;
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: 7px;
-}
-
-.hint {
-  font-size: 11px;
-  color: var(--muted);
-  line-height: 1.6;
-  margin-top: 8px;
-}
-
-button {
-  width: 100%;
-  margin-top: 28px;
-  padding: 16px;
-  border: none;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #e4c98f, #bd9652);
-  color: #18243a;
-  font-family: 'Montserrat', sans-serif;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.2s, filter 0.2s;
-}
-
-button:active {
-  transform: scale(0.98);
-}
-
-button:hover {
-  filter: brightness(1.08);
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Кнопка фоновой музыки */
-
-.music-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  width: auto;
-  min-height: 40px;
-  margin-top: 18px;
-  padding: 9px 16px;
-  border: 1px solid rgba(216, 185, 120, 0.65);
-  border-radius: 24px;
-  background: rgba(8, 18, 33, 0.35);
-  color: var(--gold);
   font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+}
+
+.divider {
+  height: 1px;
+  margin: 29px 0 10px;
+  background: var(--red);
+}
+
+/* ---------- Подпись ---------- */
+
+.signature-field {
+  position: relative;
+  min-height: 26px;
+  margin-top: 4px;
+}
+
+.signature-field label,
+.signature-saved {
+  display: block;
+  font-size: 12px;
+  line-height: 13px;
+  color: var(--muted);
+}
+
+.signature-saved { margin-top: 4px; min-height: 26px; }
+
+.signature-saved.is-signed {
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 22px;
+  line-height: 26px;
+  overflow-wrap: anywhere;
+}
+
+/* поле лежит поверх подсказки; подсказка прячется при вводе */
+.signature-field input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 22px;
+  caret-color: var(--red);
+}
+
+.signature-field input:focus,
+.signature-field input:not(:placeholder-shown) {
+  border-bottom-color: var(--line);
+}
+
+.signature-field input:focus + label,
+.signature-field input:not(:placeholder-shown) + label {
+  visibility: hidden;
+}
+
+.loading {
+  padding-top: 180px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ---------- Плашки статуса ---------- */
+
+.badge {
+  position: absolute;
+  z-index: 2;
+  top: -5px;
+  right: -18px;
+  padding: 0 13px;
+  border: 1px solid var(--navy);
+  border-radius: 18px;
+  color: var(--navy);
+  font-size: 16px;
   font-weight: 500;
+  line-height: 33px;
+  white-space: nowrap;
+  transform: rotate(8deg);
+  box-shadow: 0 0 16px rgba(255, 214, 160, 0.55);
 }
 
-.music-toggle:hover {
-  background: rgba(216, 185, 120, 0.1);
-  filter: none;
+.badge.pending  { background: #e2e2e2; }
+.badge.approved { background: #63d666; }
+.badge.rejected { background: #fa6967; }
+
+/* ---------- Кнопки и сообщения ---------- */
+
+.action {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 32px;
+  padding: 8px 12px;
+  border: 1px solid #b3b5c2;
+  border-radius: 16px;
+  background: var(--button);
+  color: #fff;
+  font-family: var(--font-text);
+  font-size: clamp(17px, 5.1vw, 20px);
+  font-weight: 500;
+  box-shadow: 0 0 14px rgba(255, 236, 207, 0.55);
+  cursor: pointer;
+  transition: transform 0.2s;
 }
 
-.music-toggle.is-playing {
-  background: rgba(216, 185, 120, 0.16);
+.action:active { transform: scale(0.98); }
+.action:disabled { opacity: 0.6; cursor: not-allowed; }
+.action:focus-visible,
+.music-toggle:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+
+.confirm {
+  margin-top: 28px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
-#music-icon {
-  font-size: 18px;
-  line-height: 1;
-}
+.confirm .action { margin-top: 16px; }
+.action.secondary { box-shadow: none; }
 
-#status {
+.notice {
+  margin-top: 22px;
   text-align: center;
   font-size: 13px;
   line-height: 1.5;
-  margin-top: 16px;
+  color: var(--paper);
 }
+
+.notice:empty { display: none; }
 
 footer {
+  margin-top: 15px;
   text-align: center;
-  color: var(--gold);
-  font-family: 'Cormorant Garamond', serif;
-  font-size: 20px;
-  margin-top: 25px;
-}
-
-@media (max-width: 380px) {
-  body {
-    padding: 18px 12px;
-  }
-
-  .postcard {
-    padding: 22px 16px;
-  }
+  line-height: 0;
 }
