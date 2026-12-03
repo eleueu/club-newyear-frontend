@@ -36,6 +36,7 @@ html { background: var(--navy); }
 
 body {
   margin: 0;
+  min-height: 100dvh;
   overflow-x: hidden;
   background: var(--navy);
   color: #fff;
@@ -49,15 +50,19 @@ h1, h2, h3, p { margin: 0; }
   width: 100%;
   max-width: 393px;
   margin: 0 auto;
-  padding: 54px clamp(22px, 10vw, 40px) 15px;
+  /* сверху оставляем место под фиксированную кнопку музыки */
+  padding: 56px clamp(22px, 10vw, 40px) 12px;
 }
 
 /* ---------- Музыка ---------- */
 
+/* Кнопка закреплена в правом верхнем углу окна,
+   не участвует в потоке и не сдвигает контент */
 .music-toggle {
-  position: absolute;
-  top: 12px;
-  right: 24px;
+  position: fixed;
+  top: 10px;
+  right: 16px;
+  z-index: 50;
   width: 44px;
   height: 44px;
   padding: 0;
@@ -71,15 +76,23 @@ h1, h2, h3, p { margin: 0; }
 .music-toggle.is-playing .icon-off { display: none; }
 .music-toggle.is-playing .icon-on { display: block; }
 
+/* Сообщения о музыке — тоже фиксированы, чтобы не толкать шапку */
 .music-message {
-  position: absolute;
-  top: 8px;
-  left: 20px;
-  right: 76px;
+  position: fixed;
+  top: 10px;
+  left: 16px;
+  right: 68px;
+  z-index: 49;
+  margin: 0;
+  padding-top: 4px;
   font-size: 12px;
   line-height: 1.35;
   color: var(--paper);
+  text-align: right;
+  pointer-events: none;
 }
+
+.music-message:empty { display: none; }
 
 /* ---------- Шапка ---------- */
 
@@ -88,13 +101,13 @@ h1, h2, h3, p { margin: 0; }
 /* картинка со свечением больше самого заголовка, поэтому выходит за края */
 .header h1 {
   position: relative;
-  height: 68px;
+  height: 62px;
   line-height: 0;
 }
 
 .header h1 img {
   position: absolute;
-  top: 30px;
+  top: 28px;
   left: calc(50% + 2px);
   width: 98.2vw;
   max-width: 386px;
@@ -105,7 +118,7 @@ h1, h2, h3, p { margin: 0; }
 
 .header p {
   position: relative;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 500;
   line-height: 1.1;
   text-shadow: 0 0 15px var(--glow), 0 0 20px #f5e9d3;
@@ -115,13 +128,13 @@ h1, h2, h3, p { margin: 0; }
 
 .postcard-wrap {
   position: relative;
-  margin-top: 32px;
+  margin-top: 24px;
 }
 
 .postcard {
   position: relative;
-  min-height: 464px;
-  padding: 32px clamp(24px, 10vw, 40px) 31px;
+  min-height: 440px;
+  padding: 28px clamp(22px, 9vw, 36px) 26px;
   background: var(--paper);
   color: var(--ink);
 }
@@ -209,7 +222,7 @@ textarea.lines {
 
 .divider {
   height: 1px;
-  margin: 31px 0 13px;
+  margin: 26px 0 12px;
   background: var(--red);
 }
 
@@ -268,7 +281,7 @@ textarea.lines {
 }
 
 .loading {
-  padding-top: 180px;
+  padding-top: 160px;
   text-align: center;
   color: var(--muted);
 }
@@ -302,7 +315,7 @@ textarea.lines {
   display: block;
   width: 100%;
   min-height: 46px;
-  margin-top: 32px;
+  margin-top: 24px;
   padding: 8px 12px;
   border: 0.5px solid rgba(255, 255, 255, 0.7);
   border-radius: 16px;
@@ -322,17 +335,17 @@ textarea.lines {
 .music-toggle:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
 
 .confirm {
-  margin-top: 28px;
+  margin-top: 22px;
   text-align: center;
   font-size: 14px;
   line-height: 1.5;
 }
 
-.confirm .action { margin-top: 16px; }
+.confirm .action { margin-top: 14px; }
 .action.secondary { box-shadow: none; }
 
 .notice {
-  margin-top: 22px;
+  margin-top: 18px;
   text-align: center;
   font-size: 13px;
   line-height: 1.5;
@@ -342,7 +355,78 @@ textarea.lines {
 .notice:empty { display: none; }
 
 footer {
-  margin-top: 5px;
+  margin-top: 4px;
   text-align: center;
   line-height: 0;
+}
+
+/* ---------- Модал успешной отправки ---------- */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 4, 51, 0.78);
+  backdrop-filter: blur(4px);
+  animation: modalFade 0.2s ease;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 26px 22px 22px;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1px rgba(244, 196, 145, 0.55),
+    0 0 30px var(--glow),
+    0 20px 60px rgba(0, 0, 0, 0.5);
+  text-align: center;
+  animation: modalPop 0.25s ease;
+}
+
+.modal-card h2 {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.15;
+  margin-bottom: 14px;
+}
+
+.modal-card p {
+  font-size: 13px;
+  line-height: 1.55;
+  margin-bottom: 10px;
+  color: var(--ink);
+}
+
+.modal-card p:last-of-type { margin-bottom: 4px; }
+
+.modal-card .action {
+  margin-top: 18px;
+  color: var(--navy);
+  background: rgba(0, 4, 51, 0.04);
+  border: 0.5px solid rgba(0, 4, 51, 0.35);
+  box-shadow: none;
+}
+
+@keyframes modalFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes modalPop {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* Уважаем системную настройку «меньше движения» */
+@media (prefers-reduced-motion: reduce) {
+  .modal,
+  .modal-card { animation: none; }
+  .action { transition: none; }
 }
