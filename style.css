@@ -1,3 +1,4 @@
+
 /* Файлы шрифтов лежат рядом с этим файлом */
 @font-face {
   font-family: 'PP Right Gothic';
@@ -21,11 +22,10 @@
   --line: #413c5b;
   --red: #ff2a02;
 
-  /* Шрифты меняются только здесь */
   --font-text: 'PP Right Gothic', 'Literata', Georgia, serif;
   --font-hand: 'Florisel Script', 'Great Vibes', cursive;
 
-  --row: 28px;          /* расстояние между линейками */
+  --row: 28px;
 }
 
 * { box-sizing: border-box; }
@@ -50,18 +50,17 @@ h1, h2, h3, p { margin: 0; }
   width: 100%;
   max-width: 393px;
   margin: 0 auto;
-  /* сверху оставляем место под фиксированную кнопку музыки */
   padding: 56px clamp(22px, 10vw, 40px) 12px;
 }
 
 /* ---------- Музыка ---------- */
 
-/* Кнопка закреплена в правом верхнем углу окна,
-   не участвует в потоке и не сдвигает контент */
+/* Кнопка закреплена в правом нижнем углу экрана */
 .music-toggle {
   position: fixed;
-  top: 10px;
+  top: auto;
   right: 16px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
   z-index: 50;
   width: 44px;
   height: 44px;
@@ -72,19 +71,21 @@ h1, h2, h3, p { margin: 0; }
 }
 
 .music-toggle img { display: block; }
+
 .music-toggle .icon-on,
 .music-toggle.is-playing .icon-off { display: none; }
+
 .music-toggle.is-playing .icon-on { display: block; }
 
-/* Сообщения о музыке — тоже фиксированы, чтобы не толкать шапку */
+/* Сообщение о музыке закреплено внизу рядом с кнопкой */
 .music-message {
   position: fixed;
-  top: 10px;
+  top: auto;
+  bottom: calc(23px + env(safe-area-inset-bottom));
   left: 16px;
   right: 68px;
   z-index: 49;
   margin: 0;
-  padding-top: 4px;
   font-size: 12px;
   line-height: 1.35;
   color: var(--paper);
@@ -98,7 +99,6 @@ h1, h2, h3, p { margin: 0; }
 
 .header { text-align: center; }
 
-/* картинка со свечением больше самого заголовка, поэтому выходит за края */
 .header h1 {
   position: relative;
   height: 62px;
@@ -139,7 +139,6 @@ h1, h2, h3, p { margin: 0; }
   color: var(--ink);
 }
 
-/* Зубчики марки: кружки цвета фона по краям */
 .postcard::before,
 .postcard::after {
   content: '';
@@ -179,11 +178,11 @@ h1, h2, h3, p { margin: 0; }
   color: var(--muted);
 }
 
-/* Линованное поле: общее для ввода и просмотра */
+/* Линованное поле: теперь минимально 7 строк */
 .lines {
   display: block;
   width: calc(100% + 16px);
-  min-height: calc(var(--row) * 9 + 16px);
+  min-height: calc(var(--row) * 7 + 16px);
   margin: -3px -8px -5px;
   padding: 8px;
   border: 0;
@@ -205,7 +204,8 @@ h1, h2, h3, p { margin: 0; }
 }
 
 textarea.lines {
-  height: calc(var(--row) * 9 + 16px);
+  height: calc(var(--row) * 7 + 16px);
+  min-height: calc(var(--row) * 7 + 16px);
   overflow: hidden;
   resize: none;
   caret-color: var(--red);
@@ -242,7 +242,11 @@ textarea.lines {
   color: var(--muted);
 }
 
-.signature-saved { max-width: 220px; margin-top: 4px; min-height: 26px; }
+.signature-saved {
+  max-width: 220px;
+  margin-top: 4px;
+  min-height: 26px;
+}
 
 .signature-saved.is-signed {
   color: var(--ink);
@@ -252,7 +256,6 @@ textarea.lines {
   overflow-wrap: anywhere;
 }
 
-/* поле лежит поверх подсказки; подсказка прячется при вводе */
 .signature-field input {
   position: absolute;
   inset: 0;
@@ -331,8 +334,12 @@ textarea.lines {
 
 .action:active { transform: scale(0.98); }
 .action:disabled { opacity: 0.6; cursor: not-allowed; }
+
 .action:focus-visible,
-.music-toggle:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+.music-toggle:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
+}
 
 .confirm {
   margin-top: 22px;
