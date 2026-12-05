@@ -1,3 +1,4 @@
+
 const tg = window.Telegram?.WebApp;
 
 const API_URL = 'https://club-newyear-backend-production.up.railway.app';
@@ -76,6 +77,8 @@ const errorMessages = {
   'Signature is too long': 'Подпись должна быть не длиннее 60 символов.',
   'You already have an active wish': 'У Вас уже есть отправленное пожелание.',
   'No active wish found': 'Активное пожелание не найдено.',
+  'No rejected wish found':
+    'Не удалось найти отклонённое пожелание. Закройте почту и откройте её снова.',
   'Wish is already included in the distribution':
     'Пожелание уже участвует в распределении, отменить его нельзя.'
 };
@@ -307,7 +310,7 @@ function resizeWishInput() {
 
   wishInput.style.height = '';
   const rows = Math.ceil((wishInput.scrollHeight - padding - 1) / row);
-  wishInput.style.height = `${Math.max(9, rows) * row + padding}px`;
+  wishInput.style.height = `${Math.max(7, rows) * row + padding}px`;
 }
 
 // Обновление счётчика символов
@@ -460,10 +463,34 @@ sendButton.addEventListener('click', async () => {
 });
 
 
-// Новое пожелание после отклонённого
-newButton.addEventListener('click', () => {
-  showForm();
+// Новое пожелание после отклонённого.
+// Сначала сохраняем выбор на сервере, чтобы старое пожелание
+// не появлялось снова после закрытия и повторного открытия почты.
+newButton.addEventListener('click', async () => {
+  if (!checkTelegram()) {
+    return;
+  }
+
+  newButton.disabled = true;
+  status.textContent = 'Открываем новую форму…';
+
+  try {
+    await apiRequest('/api/replacement-started', 'POST');
+
+    wishInput.value = '';
+    signatureInput.value = '';
+    counter.textContent = '0';
+
+    showForm();
+  } catch (error) {
+    console.error(error);
+    status.textContent =
+      error.message || 'Не удалось открыть новую форму. Попробуйте ещё раз.';
+  } finally {
+    newButton.disabled = false;
+  }
 });
+
 
 // Показываем подтверждение отзыва
 withdrawButton.addEventListener('click', () => {
