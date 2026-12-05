@@ -47,6 +47,7 @@ h1, h2, h3, p { margin: 0; }
 
 .app {
   position: relative;
+  z-index: 2;
   width: 100%;
   max-width: 393px;
   margin: 0 auto;
