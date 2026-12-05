@@ -118,7 +118,7 @@ h1, h2, h3, p { margin: 0; }
   position: relative;
   z-index: 2;
   text-align: center;
-  padding-top: 55px;
+  padding-top: 35px;
 }
 
 .header h1 {
