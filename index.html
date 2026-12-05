@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Literata:opsz,wght@7..72,400;7..72,500&display=swap">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="script.js?v=11" defer></script>
@@ -38,13 +38,11 @@
     </header>
 
     <div class="postcard-wrap">
-      <!-- Статус пожелания -->
       <div id="wish-badge" class="badge" role="status" hidden></div>
 
       <section class="postcard" id="postcard">
         <p id="loading" class="loading">Загружаем почту…</p>
 
-        <!-- Отправленное пожелание -->
         <div id="wish-view" hidden>
           <h2>Ваше пожелание</h2>
           <p class="subtitle">&nbsp;</p>
@@ -55,7 +53,6 @@
           <p id="saved-signature" class="signature-saved"></p>
         </div>
 
-        <!-- Новое пожелание -->
         <div id="wish-form-view" hidden>
           <h2>Новогоднее пожелание</h2>
           <label class="subtitle" for="wish">Напишите несколько тёплых слов</label>
@@ -106,7 +103,6 @@
     </footer>
   </main>
 
-  <!-- Модал успешной отправки -->
   <div id="success-modal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="success-title">
       <h2 id="success-title">Пожелание отправлено!</h2>
