@@ -101,7 +101,7 @@ h1, h2, h3, p { margin: 0; }
 
 .top-garland {
   position: absolute;
-  top: -40px;
+  top: -32px;
   left: 50%;
   transform: translateX(-50%);
   display: block;
