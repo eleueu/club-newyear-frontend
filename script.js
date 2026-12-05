@@ -1,11 +1,15 @@
-
 const tg = window.Telegram?.WebApp;
 
 const API_URL = 'https://club-newyear-backend-production.up.railway.app';
 
-// Позже сюда добавим адреса музыкальных файлов.
-// Например: 'music/winter-01.mp3'
-const musicTracks = [];
+// Музыкальные композиции
+const musicTracks = [
+  'music/record_1.mp3',
+  'music/record_2.mp3',
+  'music/record_3.mp3',
+  'music/record_4.mp3',
+  'music/record_5.mp3'
+];
 
 const wishInput = document.getElementById('wish');
 const signatureInput = document.getElementById('signature');
@@ -47,7 +51,7 @@ if (tg) {
   tg.ready();
   tg.expand();
 
-  // Красим шапку Telegram в цвет приложения (в старых версиях недоступно)
+  // Красим шапку Telegram в цвет приложения
   try {
     tg.setHeaderColor('#000433');
     tg.setBackgroundColor('#000433');
@@ -122,6 +126,11 @@ async function apiRequest(path, method = 'GET', body = null) {
 // Фоновая музыка
 // -------------------------
 
+audio.preload = 'auto';
+
+let musicMessageTimer = null;
+
+// Обновляем состояние кнопки
 function updateMusicButton() {
   const label = musicEnabled ? 'Выключить музыку' : 'Включить музыку';
 
@@ -131,36 +140,51 @@ function updateMusicButton() {
 }
 
 // Сообщения о музыке показываем рядом с кнопкой
-let musicMessageTimer = null;
-
 function showMusicMessage(message) {
   clearTimeout(musicMessageTimer);
   musicMessage.textContent = message;
+
   musicMessageTimer = setTimeout(() => {
     musicMessage.textContent = '';
   }, 4000);
 }
 
-// Выбираем случайную композицию.
-// Не повторяем предыдущую, если доступно больше одной.
+// Выбираем случайную композицию,
+// не повторяя предыдущую, если доступно больше одной
 function chooseRandomTrack() {
   if (musicTracks.length === 0) {
     return null;
   }
 
-  if (musicTracks.length === 1) {
-    return musicTracks[0];
-  }
-
-  const availableTracks = musicTracks.filter(
-    track => track !== currentTrack
-  );
-
-  const tracks = availableTracks.length > 0
-    ? availableTracks
+  const availableTracks = musicTracks.length > 1
+    ? musicTracks.filter(track => track !== currentTrack)
     : musicTracks;
 
-  return tracks[Math.floor(Math.random() * tracks.length)];
+  return availableTracks[
+    Math.floor(Math.random() * availableTracks.length)
+  ];
+}
+
+// Загружаем выбранный файл, не включая звук
+function prepareTrack(track) {
+  if (!track) {
+    return;
+  }
+
+  currentTrack = track;
+  audio.src = track;
+  audio.load();
+}
+
+// Заранее готовим первую композицию при открытии приложения
+function preloadFirstTrack() {
+  const firstTrack = chooseRandomTrack();
+
+  if (!firstTrack) {
+    return;
+  }
+
+  prepareTrack(firstTrack);
 }
 
 // Запускаем следующую случайную композицию
@@ -169,35 +193,42 @@ async function playNextTrack() {
     return;
   }
 
-  const nextTrack = chooseRandomTrack();
+  const triedTracks = new Set();
 
-  if (!nextTrack) {
-    musicEnabled = false;
-    updateMusicButton();
-    showMusicMessage('Музыкальные композиции пока не добавлены.');
-    return;
+  while (triedTracks.size < musicTracks.length) {
+    const nextTrack = chooseRandomTrack();
+
+    if (!nextTrack || triedTracks.has(nextTrack)) {
+      break;
+    }
+
+    triedTracks.add(nextTrack);
+    prepareTrack(nextTrack);
+
+    try {
+      await audio.play();
+      musicMessage.textContent = '';
+      return;
+    } catch (error) {
+      console.warn(
+        'Не удалось воспроизвести композицию:',
+        nextTrack,
+        error
+      );
+    }
   }
 
-  currentTrack = nextTrack;
-  audio.src = nextTrack;
-  audio.load();
+  musicEnabled = false;
+  audio.pause();
+  updateMusicButton();
 
-  try {
-    await audio.play();
-    musicMessage.textContent = '';
-  } catch (error) {
-    console.error('Не удалось запустить музыку:', error);
-
-    musicEnabled = false;
-    audio.pause();
-    updateMusicButton();
-
-    showMusicMessage('Не удалось включить музыку. Попробуйте ещё раз.');
-  }
+  showMusicMessage(
+    'Не удалось воспроизвести музыку. Попробуйте ещё раз.'
+  );
 }
 
 // Включение и выключение музыки
-musicToggle.addEventListener('click', async () => {
+musicToggle.addEventListener('click', () => {
   if (musicEnabled) {
     musicEnabled = false;
     audio.pause();
@@ -214,21 +245,21 @@ musicToggle.addEventListener('click', async () => {
   musicEnabled = true;
   updateMusicButton();
 
-  if (audio.src && audio.paused && currentTrack) {
-    try {
-      await audio.play();
-      musicMessage.textContent = '';
-    } catch (error) {
-      console.error('Не удалось продолжить музыку:', error);
-
-      musicEnabled = false;
-      updateMusicButton();
-
-      showMusicMessage('Не удалось включить музыку. Попробуйте ещё раз.');
-    }
-  } else {
-    await playNextTrack();
+  // Если трек ещё не подготовлен, выбираем случайный
+  if (!audio.src || !currentTrack) {
+    prepareTrack(chooseRandomTrack());
   }
+
+  // Запускаем воспроизведение после нажатия пользователя.
+  // Если файл ещё загружается, браузер дождётся его готовности.
+  audio.play()
+    .then(() => {
+      musicMessage.textContent = '';
+    })
+    .catch(error => {
+      console.warn('Не удалось запустить музыку:', error);
+      playNextTrack();
+    });
 });
 
 // Когда композиция заканчивается, запускаем следующую
@@ -240,21 +271,28 @@ audio.addEventListener('ended', () => {
 
 // Если файл не удалось загрузить
 audio.addEventListener('error', () => {
-  if (!musicEnabled) {
+  if (musicEnabled || !currentTrack) {
     return;
   }
 
-  console.error('Ошибка загрузки музыкального файла:', audio.src);
+  console.warn(
+    'Не удалось предварительно загрузить:',
+    currentTrack
+  );
 
-  musicEnabled = false;
-  audio.pause();
-  updateMusicButton();
+  const alternativeTrack = chooseRandomTrack();
 
-  showMusicMessage('Не удалось загрузить музыкальную композицию.');
+  if (alternativeTrack && alternativeTrack !== currentTrack) {
+    prepareTrack(alternativeTrack);
+  } else {
+    showMusicMessage('Не удалось загрузить музыкальные композиции.');
+  }
 });
 
-// При открытии приложения музыка выключена
+// При открытии приложения музыка выключена.
+// Первую композицию начинаем загружать заранее.
 updateMusicButton();
+preloadFirstTrack();
 
 
 // -------------------------
@@ -264,15 +302,14 @@ updateMusicButton();
 function showSuccessModal() {
   successModal.hidden = false;
 
-  // тактильный отклик, если доступен
+  // Тактильный отклик, если доступен
   try {
     tg?.HapticFeedback?.notificationOccurred('success');
   } catch (error) {
-    // старые версии Telegram могут не поддерживать
     console.warn(error);
   }
 
-  // фокус на кнопке — для доступности и клавиатуры
+  // Фокус на кнопке для доступности и клавиатуры
   successClose.focus();
 }
 
@@ -282,7 +319,7 @@ function hideSuccessModal() {
 
 successClose.addEventListener('click', hideSuccessModal);
 
-// клик по затемнённому фону закрывает окно
+// Клик по затемнённому фону закрывает окно
 successModal.addEventListener('click', (event) => {
   if (event.target === successModal) {
     hideSuccessModal();
