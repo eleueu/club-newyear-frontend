@@ -8,8 +8,7 @@ const musicTracks = [
   'music/record_1.mp3',
   'music/record_2.mp3',
   'music/record_3.mp3',
-  'music/record_4.mp3',
-  'music/record_5.mp3'
+  'music/record_4.mp3'
 ];
 
 const wishInput = document.getElementById('wish');
