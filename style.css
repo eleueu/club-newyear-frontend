@@ -101,7 +101,7 @@ h1, h2, h3, p { margin: 0; }
 
 .top-garland {
   position: absolute;
-  top: 0;
+  top: -8px;
   left: 50%;
   transform: translateX(-50%);
   display: block;
@@ -116,10 +116,11 @@ h1, h2, h3, p { margin: 0; }
 
 .header {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   text-align: center;
-  padding-top: 130px;
+  padding-top: 55px;
 }
+
 .header h1 {
   position: relative;
   height: 62px;
