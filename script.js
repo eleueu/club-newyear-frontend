@@ -1,3 +1,4 @@
+
 const tg = window.Telegram?.WebApp;
 
 const API_URL = 'https://club-newyear-backend-production.up.railway.app';
@@ -129,6 +130,7 @@ async function apiRequest(path, method = 'GET', body = null) {
 audio.preload = 'auto';
 
 let musicMessageTimer = null;
+let triedTracks = new Set();
 
 // Обновляем состояние кнопки
 function updateMusicButton() {
@@ -187,51 +189,84 @@ function preloadFirstTrack() {
   prepareTrack(firstTrack);
 }
 
-// Запускаем следующую случайную композицию
-async function playNextTrack() {
-  if (!musicEnabled) {
+// Запускаем текущую композицию.
+// Если она уже была на паузе, воспроизведение продолжится
+// с сохранённой позиции.
+async function resumeCurrentTrack() {
+  if (!musicEnabled || !currentTrack) {
     return;
   }
 
-  const triedTracks = new Set();
-
-  while (triedTracks.size < musicTracks.length) {
-    const nextTrack = chooseRandomTrack();
-
-    if (!nextTrack || triedTracks.has(nextTrack)) {
-      break;
-    }
-
-    triedTracks.add(nextTrack);
-    prepareTrack(nextTrack);
-
-    try {
-      await audio.play();
-      musicMessage.textContent = '';
+  try {
+    await audio.play();
+    musicMessage.textContent = '';
+  } catch (error) {
+    // Если воспроизведение прервано выключением звука,
+    // не считаем это ошибкой и не переключаем композицию.
+    if (error.name === 'AbortError' || !musicEnabled) {
       return;
-    } catch (error) {
-      console.warn(
-        'Не удалось воспроизвести композицию:',
-        nextTrack,
-        error
-      );
     }
+
+    console.warn('Не удалось запустить музыку:', error);
+
+    // Не выбираем другой трек из-за временной ошибки play().
+    // Если файл действительно не загрузился, сработает
+    // отдельный обработчик audio error.
+    showMusicMessage(
+      'Не удалось запустить музыку. Попробуйте ещё раз.'
+    );
+
+    musicEnabled = false;
+    audio.pause();
+    updateMusicButton();
+  }
+}
+
+// Запускаем следующую случайную композицию
+async function playNextTrack() {
+  if (!musicEnabled || musicTracks.length === 0) {
+    return;
   }
 
-  musicEnabled = false;
-  audio.pause();
-  updateMusicButton();
+  if (triedTracks.size >= musicTracks.length) {
+    triedTracks.clear();
+  }
 
-  showMusicMessage(
-    'Не удалось воспроизвести музыку. Попробуйте ещё раз.'
+  let nextTrack = null;
+
+  // Ищем ещё не проверенную композицию
+  const availableTracks = musicTracks.filter(
+    track => track !== currentTrack && !triedTracks.has(track)
   );
+
+  if (availableTracks.length > 0) {
+    nextTrack = availableTracks[
+      Math.floor(Math.random() * availableTracks.length)
+    ];
+  } else {
+    // Если других композиций нет, начинаем новый круг
+    triedTracks.clear();
+    nextTrack = chooseRandomTrack();
+  }
+
+  if (!nextTrack) {
+    return;
+  }
+
+  triedTracks.add(nextTrack);
+  prepareTrack(nextTrack);
+
+  await resumeCurrentTrack();
 }
 
 // Включение и выключение музыки
 musicToggle.addEventListener('click', () => {
   if (musicEnabled) {
+    // Выключаем звук, сохраняя позицию композиции.
+    // Не меняем audio.src и не вызываем audio.load().
     musicEnabled = false;
     audio.pause();
+
     updateMusicButton();
     musicMessage.textContent = '';
     return;
@@ -245,21 +280,14 @@ musicToggle.addEventListener('click', () => {
   musicEnabled = true;
   updateMusicButton();
 
-  // Если трек ещё не подготовлен, выбираем случайный
-  if (!audio.src || !currentTrack) {
+  // Если композиция ещё не выбрана, выбираем её.
+  // При обычном повторном включении этот блок не срабатывает.
+  if (!currentTrack || !audio.src) {
     prepareTrack(chooseRandomTrack());
   }
 
-  // Запускаем воспроизведение после нажатия пользователя.
-  // Если файл ещё загружается, браузер дождётся его готовности.
-  audio.play()
-    .then(() => {
-      musicMessage.textContent = '';
-    })
-    .catch(error => {
-      console.warn('Не удалось запустить музыку:', error);
-      playNextTrack();
-    });
+  // Продолжаем текущую композицию с места паузы.
+  resumeCurrentTrack();
 });
 
 // Когда композиция заканчивается, запускаем следующую
@@ -269,20 +297,35 @@ audio.addEventListener('ended', () => {
   }
 });
 
-// Если файл не удалось загрузить
+// Если файл не удалось загрузить,
+// пробуем другую композицию
 audio.addEventListener('error', () => {
-  if (musicEnabled || !currentTrack) {
+  if (!currentTrack) {
     return;
   }
 
   console.warn(
-    'Не удалось предварительно загрузить:',
+    'Не удалось загрузить композицию:',
     currentTrack
   );
 
-  const alternativeTrack = chooseRandomTrack();
+  triedTracks.add(currentTrack);
 
-  if (alternativeTrack && alternativeTrack !== currentTrack) {
+  if (musicEnabled) {
+    playNextTrack();
+    return;
+  }
+
+  // Если звук выключен, заранее готовим другой файл
+  const availableTracks = musicTracks.filter(
+    track => track !== currentTrack
+  );
+
+  if (availableTracks.length > 0) {
+    const alternativeTrack = availableTracks[
+      Math.floor(Math.random() * availableTracks.length)
+    ];
+
     prepareTrack(alternativeTrack);
   } else {
     showMusicMessage('Не удалось загрузить музыкальные композиции.');
@@ -409,7 +452,7 @@ function showWish(wish) {
     withdrawButton.hidden = false;
   } else {
     formNotice.textContent =
-      'Распределение уже зафиксировано, поэтому отменить отправку нельзя.';
+      'Распределение уже зафиксировано, поэтому отменить его нельзя.';
   }
 }
 
