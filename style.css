@@ -67,7 +67,8 @@ h1, h2, h3, p { margin: 0; }
   height: 44px;
   padding: 0;
   border: 0;
-  background: none;
+  background: rgba(0, 4, 51, 0.8);
+  border-radius: 50%;
   cursor: pointer;
 }
 
@@ -384,6 +385,7 @@ textarea.lines {
   font-size: 13px;
   line-height: 1.5;
   color: var(--paper);
+  text-wrap: balance;
 }
 
 .notice:empty { display: none; }
