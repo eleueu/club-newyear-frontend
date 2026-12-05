@@ -97,8 +97,29 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- Шапка ---------- */
 
-.header { text-align: center; }
+/* ---------- Новогодняя гирлянда ---------- */
 
+.top-garland {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: block;
+  width: 100vw;
+  max-width: 393px;
+  height: auto;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ---------- Шапка ---------- */
+
+.header {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding-top: 130px;
+}
 .header h1 {
   position: relative;
   height: 62px;
