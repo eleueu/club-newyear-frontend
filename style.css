@@ -155,7 +155,7 @@ h1, h2, h3, p { margin: 0; }
 
 .postcard {
   position: relative;
-  min-height: 300px;
+  min-height: 400px;
   padding: 28px clamp(22px, 9vw, 36px) 28px;
   background: var(--paper);
   color: var(--ink);
@@ -306,7 +306,7 @@ textarea.lines {
 }
 
 .loading {
-  min-height: 244px;
+  min-height: 344px;
   display: flex;
   align-items: center;
   justify-content: center;
