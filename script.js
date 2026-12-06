@@ -20,10 +20,24 @@ const sendButton = document.getElementById('send-button');
 const wishView = document.getElementById('wish-view');
 const wishFormView = document.getElementById('wish-form-view');
 const approvedView = document.getElementById('approved-view');
+const receivedCardView = document.getElementById('received-card-view');
+const receivedWishCard = document.getElementById('received-wish-card');
+const receivedVideoCard = document.getElementById('received-video-card');
 const postcardWrap = document.getElementById('postcard-wrap');
 
 const savedWish = document.getElementById('saved-wish');
 const savedSignature = document.getElementById('saved-signature');
+
+const approvedTitle = document.getElementById('approved-title');
+const approvedDescription = document.getElementById('approved-description');
+const openCardButton = document.getElementById('open-card-button');
+const backToEnvelopeButton = document.getElementById('back-to-envelope');
+
+const receivedWishText = document.getElementById('received-wish-text');
+const receivedWishSignature = document.getElementById('received-wish-signature');
+const receivedVideoTitle = document.getElementById('received-video-title');
+const receivedVideo = document.getElementById('received-video');
+const downloadVideo = document.getElementById('download-video');
 
 const withdrawButton = document.getElementById('withdraw-button');
 const withdrawConfirm = document.getElementById('withdraw-confirm');
@@ -49,6 +63,11 @@ const rejectedModal = document.getElementById('rejected-modal');
 let currentTrack = null;
 let musicEnabled = false;
 let currentWish = null;
+
+let cardPollingTimer = null;
+let cardCheckInProgress = false;
+let availableCard = null;
+let videoObjectUrl = null;
 
 // Подготавливаем Mini App к работе внутри Telegram
 if (tg) {
@@ -92,6 +111,10 @@ const errorMessages = {
 
 // Общая функция запросов к API
 async function apiRequest(path, method = 'GET', body = null) {
+  if (!checkTelegram()) {
+    throw new Error('Откройте приложение через Telegram.');
+  }
+
   const options = {
     method,
     headers: {
@@ -123,6 +146,236 @@ async function apiRequest(path, method = 'GET', body = null) {
 
   return data;
 }
+
+
+// -------------------------
+// Получение и открытие открытки
+// -------------------------
+
+function stopCardPolling() {
+  if (cardPollingTimer !== null) {
+    clearInterval(cardPollingTimer);
+    cardPollingTimer = null;
+  }
+}
+
+function startCardPolling() {
+  stopCardPolling();
+
+  // Проверяем сразу, затем повторяем проверку каждые 15 секунд.
+  checkMyCardAvailability();
+
+  cardPollingTimer = setInterval(() => {
+    checkMyCardAvailability();
+  }, 15000);
+}
+
+function showDeliveredEnvelope() {
+  approvedTitle.textContent = 'Вам пришло письмо!';
+  approvedDescription.textContent =
+    'Новогодняя почта доставила Вам открытку. Она уже ждёт Вас внутри конверта!';
+
+  openCardButton.hidden = false;
+  withdrawButton.hidden = true;
+
+  formNotice.textContent = '';
+}
+
+async function checkMyCardAvailability() {
+  if (cardCheckInProgress || !approvedView || approvedView.hidden) {
+    return;
+  }
+
+  if (!checkTelegram()) {
+    return;
+  }
+
+  cardCheckInProgress = true;
+
+  try {
+    const data = await apiRequest('/api/my-card');
+
+    if (data.available) {
+      availableCard = data;
+      stopCardPolling();
+      showDeliveredEnvelope();
+    }
+  } catch (error) {
+    console.error('Не удалось проверить доступность открытки:', error);
+  } finally {
+    cardCheckInProgress = false;
+  }
+}
+
+function releaseVideoUrl() {
+  receivedVideo.pause();
+  receivedVideo.removeAttribute('src');
+  receivedVideo.load();
+
+  downloadVideo.removeAttribute('href');
+
+  if (videoObjectUrl) {
+    URL.revokeObjectURL(videoObjectUrl);
+    videoObjectUrl = null;
+  }
+}
+
+async function loadVideoCard(card) {
+  receivedVideoCard.hidden = false;
+  receivedWishCard.hidden = true;
+
+  receivedVideoTitle.textContent = card.title || 'Видеооткрытка';
+
+  status.textContent = 'Загружаем видеооткрытку…';
+  openCardButton.disabled = true;
+
+  try {
+    const response = await fetch(`${API_URL}${card.media_url}`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `tma ${tg.initData}`
+      }
+    });
+
+    if (!response.ok) {
+      let detail = '';
+
+      try {
+        const errorData = await response.json();
+        detail = errorData.detail || '';
+      } catch {
+        // Ответ может быть не в формате JSON.
+      }
+
+      if (response.status === 401) {
+        throw new Error(
+          'Сессия устарела. Закройте приложение и откройте снова.'
+        );
+      }
+
+      throw new Error(
+        detail === 'Video card not found' ||
+        detail === 'Video card file not found'
+          ? 'Не удалось найти видеооткрытку.'
+          : 'Не удалось загрузить видеооткрытку. Попробуйте позже.'
+      );
+    }
+
+    const videoBlob = await response.blob();
+
+    releaseVideoUrl();
+
+    videoObjectUrl = URL.createObjectURL(videoBlob);
+
+    receivedVideo.src = videoObjectUrl;
+    downloadVideo.href = videoObjectUrl;
+
+    status.textContent = '';
+  } catch (error) {
+    console.error(error);
+    status.textContent =
+      error.message || 'Не удалось загрузить видеооткрытку.';
+  } finally {
+    openCardButton.disabled = false;
+  }
+}
+
+async function openReceivedCard() {
+  if (!checkTelegram()) {
+    return;
+  }
+
+  openCardButton.disabled = true;
+  status.textContent = 'Открываем письмо…';
+
+  try {
+    // Запрашиваем открытку повторно: это позволяет открывать её
+    // при каждом новом посещении Mini App.
+    const card = await apiRequest('/api/my-card');
+
+    if (!card.available) {
+      status.textContent =
+        'Открытка пока недоступна. Попробуйте немного позже.';
+      return;
+    }
+
+    availableCard = card;
+
+    stopCardPolling();
+
+    approvedView.hidden = true;
+    receivedCardView.hidden = false;
+
+    receivedWishCard.hidden = true;
+    receivedVideoCard.hidden = true;
+
+    if (card.type === 'wish') {
+      releaseVideoUrl();
+
+      receivedWishText.textContent = card.wish?.text || '';
+
+      receivedWishSignature.textContent =
+        card.wish?.signature ||
+        'От анонимного участника Клуба классической музыки МГУ';
+
+      receivedWishSignature.classList.toggle(
+        'is-signed',
+        Boolean(card.wish?.signature)
+      );
+
+      receivedWishCard.hidden = false;
+      status.textContent = '';
+    } else if (card.type === 'video') {
+      await loadVideoCard(card);
+    } else {
+      throw new Error('Сервер вернул неизвестный тип открытки.');
+    }
+
+    receivedCardView.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    });
+
+  } catch (error) {
+    console.error(error);
+    status.textContent =
+      error.message || 'Не удалось открыть открытку. Попробуйте позже.';
+  } finally {
+    openCardButton.disabled = false;
+  }
+}
+
+function returnToEnvelope() {
+  releaseVideoUrl();
+
+  receivedCardView.hidden = true;
+  approvedView.hidden = false;
+
+  status.textContent = '';
+
+  approvedView.scrollIntoView({
+    behavior: 'smooth',
+    block: 'start'
+  });
+}
+
+openCardButton.addEventListener('click', openReceivedCard);
+backToEnvelopeButton.addEventListener('click', returnToEnvelope);
+
+document.addEventListener('visibilitychange', () => {
+  if (
+    document.visibilityState === 'visible' &&
+    !approvedView.hidden
+  ) {
+    checkMyCardAvailability();
+  }
+});
+
+window.addEventListener('focus', () => {
+  if (!approvedView.hidden) {
+    checkMyCardAvailability();
+  }
+});
 
 
 // -------------------------
@@ -388,20 +641,30 @@ wishInput.addEventListener('input', () => {
 });
 
 function resetScreen() {
+  stopCardPolling();
+
   loading.hidden = true;
   wishView.hidden = true;
   wishFormView.hidden = true;
   approvedView.hidden = true;
+  receivedCardView.hidden = true;
+  receivedWishCard.hidden = true;
+  receivedVideoCard.hidden = true;
   postcardWrap.hidden = false;
 
   wishBadge.hidden = true;
   sendButton.hidden = true;
   withdrawButton.hidden = true;
+  openCardButton.hidden = true;
   newButton.disabled = false;
   withdrawConfirm.hidden = true;
 
   formNotice.textContent = '';
   status.textContent = '';
+
+  approvedTitle.textContent = 'Ждёт отправления';
+  approvedDescription.textContent =
+    'Письмо запечатано и ждёт своего новогоднего адресата. 31 декабря Новогодняя почта доставит его!';
 }
 
 function showForm(message = '') {
@@ -430,6 +693,10 @@ function showWish(wish) {
       formNotice.textContent =
         'Распределение уже зафиксировано, поэтому отменить его нельзя.';
     }
+
+    // Проверяем, не была ли открытка уже доставлена.
+    // Если нет, продолжаем проверять до успешной отправки уведомления.
+    startCardPolling();
 
     return;
   }
@@ -461,8 +728,6 @@ function showWish(wish) {
   }
 
   if (wish.status === 'rejected') {
-    // Бумага с пожеланием остаётся видимой.
-    // Уведомление об отклонении открывается отдельно.
     wishBadge.hidden = true;
   }
 }
@@ -619,8 +884,6 @@ confirmWithdrawButton.addEventListener('click', async () => {
   try {
     await apiRequest('/api/withdraw', 'POST');
 
-    // После успешного отзыва сразу показываем форму.
-    // Отдельное сообщение об отзыве не показываем.
     wishInput.value = '';
     signatureInput.value = '';
     counter.textContent = '0';
