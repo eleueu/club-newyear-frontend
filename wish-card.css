@@ -9,130 +9,108 @@
   width: 100%;
   aspect-ratio: 1056 / 1490;
   min-height: 0;
-  padding: 0;
+  padding: 0 !important;
   overflow: hidden;
 
-  background-image: var(--wish-card-image);
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
+  background: var(--wish-card-image) center / 100% 100% no-repeat !important;
+  background-color: transparent !important;
 
-  border: none;
-  box-shadow: none;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
   color: #493725;
 }
 
-/* Заголовок открытки */
+/* Убираем декоративные элементы старой открытки */
+
+.received-postcard::before,
+.received-postcard::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* Заголовок открытки не показываем */
 
 .received-postcard h2 {
-  position: absolute;
-  top: 16%;
-  left: 14%;
-  width: 72%;
-  margin: 0;
-  padding: 0;
-
-  color: #75452f;
-  font-family: "Literata", Georgia, serif;
-  font-size: clamp(15px, 4vw, 25px);
-  font-weight: 500;
-  line-height: 1.3;
-  text-align: center;
+  display: none !important;
 }
 
 /* Текст пожелания */
 
 .received-postcard #received-wish-text {
   position: absolute;
-  top: 29%;
+  top: 24%;
   left: 14%;
   width: 72%;
-  height: 40%;
-  margin: 0;
-  padding: 0;
+  height: 48%;
 
   display: flex;
   align-items: center;
   justify-content: center;
 
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 
   color: #493725;
-  font-family: "Literata", Georgia, serif;
-  font-size: clamp(13px, 3.5vw, 21px);
-  font-weight: 400;
-  line-height: 1.55;
+  font-family: "Florisel Script", cursive !important;
+  font-size: clamp(18px, 5vw, 29px);
+  font-weight: normal;
+  line-height: 1.45;
   text-align: center;
+
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 
-/* Разделитель и подпись */
+/* Разделитель не нужен */
 
 .received-postcard .divider {
-  display: none;
+  display: none !important;
 }
+
+/* Надпись «От кого» */
 
 .received-postcard h3 {
   position: absolute;
-  top: 79%;
+  top: 77%;
   left: 14%;
   width: 72%;
+
   margin: 0;
   padding: 0;
 
   color: #75452f;
-  font-family: "Literata", Georgia, serif;
-  font-size: clamp(10px, 2.8vw, 15px);
-  font-weight: 400;
+  font-family: "Florisel Script", cursive !important;
+  font-size: clamp(15px, 3.5vw, 21px);
+  font-weight: normal;
   text-align: center;
 }
+
+/* Подпись отправителя */
 
 .received-postcard #received-wish-signature {
   position: absolute;
-  top: 84%;
+  top: 82%;
   left: 14%;
   width: 72%;
+
   margin: 0;
   padding: 0;
 
   color: #75452f;
-  font-family: "Great Vibes", cursive;
-  font-size: clamp(21px, 6vw, 36px);
+  font-family: "Florisel Script", cursive !important;
+  font-size: clamp(20px, 6vw, 36px);
   line-height: 1.2;
   text-align: center;
   overflow-wrap: anywhere;
-}
 
-/* Ссылка для скачивания готовой открытки */
-
-.card-download {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  margin: 18px auto 0;
-  padding: 12px 24px;
-
-  color: #fff;
-  background: #75452f;
-  border: none;
-  border-radius: 6px;
-
-  font-family: "Literata", Georgia, serif;
-  font-size: 15px;
-  text-align: center;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.card-download[hidden] {
-  display: none;
-}
-
-.card-download:hover {
-  filter: brightness(1.08);
-}
-
-.card-download:active {
-  transform: translateY(1px);
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
 }
