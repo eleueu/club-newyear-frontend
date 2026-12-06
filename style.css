@@ -389,6 +389,7 @@ textarea.lines {
   line-height: 1.2;
 }
 
+
 /* ---------- Конверт ---------- */
 
 .envelope {
@@ -402,13 +403,26 @@ textarea.lines {
   border: 0;
   border-radius: 1px;
 
-  /* Настоящая текстура бумаги */
-  background-image: url('./assets/paper-texture.png');
-  background-size: cover;
-  background-position: center;
+  /* Текстура бумаги и линии сгиба */
+  background-image:
+    linear-gradient(
+      145deg,
+      transparent 49.7%,
+      rgba(105, 68, 42, 0.13) 50%,
+      transparent 50.5%
+    ),
+    linear-gradient(
+      215deg,
+      transparent 49.7%,
+      rgba(105, 68, 42, 0.13) 50%,
+      transparent 50.5%
+    ),
+    url('./assets/paper-texture.png');
+  background-size: 100% 100%, 100% 100%, cover;
+  background-position: center, center, center;
   background-repeat: no-repeat;
 
-  /* Только мягкий объём, без рамки */
+  /* Мягкий объём */
   box-shadow:
     0 9px 14px rgba(0, 0, 0, 0.16),
     inset 0 1px 3px rgba(255, 255, 255, 0.45),
@@ -436,55 +450,10 @@ textarea.lines {
     );
 }
 
-/* Клапан конверта */
+/* Клапан убран, линии сгиба сохранены в фоне конверта */
 
 .envelope-flap {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 2;
-  height: 57%;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.25),
-      rgba(180, 125, 75, 0.08)
-    );
-  filter: drop-shadow(0 2px 2px rgba(80, 48, 25, 0.18));
-}
-
-.envelope-flap::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(0 0, 100% 0, 50% 98%);
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.10),
-    transparent 80%
-  );
-}
-
-/* Тонкие сгибы по бокам */
-
-.envelope {
-  background-image:
-    linear-gradient(
-      145deg,
-      transparent 49.7%,
-      rgba(105, 68, 42, 0.13) 50%,
-      transparent 50.5%
-    ),
-    linear-gradient(
-      215deg,
-      transparent 49.7%,
-      rgba(105, 68, 42, 0.13) 50%,
-      transparent 50.5%
-    ),
-    url('./assets/paper-texture.png');
-  background-size: 100% 100%, 100% 100%, cover;
-  background-position: center, center, center;
-  background-repeat: no-repeat;
+  display: none;
 }
 
 /* Круглый почтовый штамп */
@@ -496,13 +465,13 @@ textarea.lines {
   z-index: 5;
 
   display: flex;
-  width: 126px;
-  height: 126px;
-  padding: 13px 9px;
+  width: 112px;
+  height: 112px;
+  padding: 11px 8px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
 
   border: 2px solid rgba(123, 41, 45, 0.78);
   border-radius: 50%;
@@ -519,14 +488,14 @@ textarea.lines {
 
 .postmark-club {
   display: block;
-  font-size: 8px;
+  font-size: 7.5px;
   letter-spacing: 0.035em;
   line-height: 1.35;
 }
 
 .postmark-main {
   display: block;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: bold;
   letter-spacing: 0.045em;
   line-height: 1.25;
@@ -534,7 +503,7 @@ textarea.lines {
 
 .postmark-date {
   display: block;
-  font-size: 9px;
+  font-size: 8.5px;
   letter-spacing: 0.04em;
 }
 
@@ -542,20 +511,20 @@ textarea.lines {
 
 .envelope-seal {
   position: absolute;
-  top: 54%;
-  left: 47%;
+  top: 50%;
+  left: 50%;
   z-index: 6;
 
   display: block;
-  width: 82px;
-  height: 82px;
+  width: 74px;
+  height: 74px;
   object-fit: contain;
 
-  /* Без тени: сохраняем исходный вид изображения */
   filter: none;
   box-shadow: none;
 
-  transform: translate(-50%, -50%) rotate(-1.5deg);
+  /* Наклон конверта уже передаётся изображению */
+  transform: translate(-50%, -50%);
 }
 
 /* Текст под конвертом */
