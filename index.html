@@ -27,26 +27,27 @@
     <img class="icon-off" src="no_volume.svg?v=9" width="44" height="44" alt="">
     <img class="icon-on" src="volume.svg?v=9" width="44" height="44" alt="">
   </button>
+
   <p id="music-message" class="music-message" role="status"></p>
 
   <div class="snow" aria-hidden="true">
     <div class="snow-layer tiny tiny-a"></div>
     <div class="snow-layer tiny tiny-b"></div>
-  
+
     <div class="snow-layer small small-a"></div>
     <div class="snow-layer small small-b"></div>
-  
+
     <div class="snow-layer medium medium-a"></div>
     <div class="snow-layer medium medium-b"></div>
-  
+
     <div class="snow-layer large large-a"></div>
     <div class="snow-layer large large-b"></div>
   </div>
-  
+
   <main class="app">
-      <img class="top-garland" src="garland.png" alt="">
-  
-      <header class="header">
+    <img class="top-garland" src="garland.png" alt="">
+
+    <header class="header">
       <h1>
         <img src="title.png?v=9" width="386" height="106" alt="Новогодняя почта">
       </h1>
@@ -59,6 +60,7 @@
       <section class="postcard" id="postcard">
         <p id="loading" class="loading">Загружаем почту…</p>
 
+        <!-- Пожелание, ожидающее модерации -->
         <div id="wish-view" hidden>
           <h2>Ваше пожелание</h2>
           <p class="subtitle">&nbsp;</p>
@@ -69,16 +71,62 @@
           <p id="saved-signature" class="signature-saved"></p>
         </div>
 
+        <!-- Одобренное пожелание: запечатанный конверт -->
+        <div id="approved-view" class="approved-view" hidden>
+          <h2>Ждёт отправления</h2>
+
+          <div class="envelope-illustration" aria-hidden="true">
+            <div class="envelope-back"></div>
+            <div class="envelope-letter"></div>
+            <div class="envelope-front"></div>
+            <div class="envelope-flap"></div>
+          </div>
+
+          <p class="approved-copy">
+            Письмо запечатано и ждёт своего новогоднего адресата.
+            31 декабря Новогодняя почта доставит его!
+          </p>
+        </div>
+
+        <!-- Отклонённое пожелание -->
+        <div id="rejected-view" class="rejected-view" hidden>
+          <h2>Письмо не прошло сортировку</h2>
+
+          <p class="rejected-copy">
+            К сожалению, это пожелание не удалось отправить.
+            Попробуйте написать другое — Новогодняя почта будет рада новому письму!
+          </p>
+        </div>
+
+        <!-- Форма нового пожелания -->
         <div id="wish-form-view" hidden>
           <h2>Новогоднее пожелание</h2>
           <label class="subtitle" for="wish">Напишите несколько тёплых слов</label>
-          <textarea id="wish" class="lines" maxlength="300" rows="7"></textarea>
+
+          <textarea
+            id="wish"
+            class="lines"
+            maxlength="300"
+            rows="7"
+          ></textarea>
+
           <p class="counter"><span id="char-count">0</span>/300</p>
+
           <div class="divider"></div>
+
           <h3>От кого</h3>
+
           <div class="signature-field">
-            <input id="signature" type="text" maxlength="60" placeholder=" " autocomplete="off">
-            <label for="signature">Вы можете оставить это поле пустым, и тогда открытка отправится анонимно</label>
+            <input
+              id="signature"
+              type="text"
+              maxlength="60"
+              placeholder=" "
+              autocomplete="off"
+            >
+            <label for="signature">
+              Вы можете оставить это поле пустым, и тогда открытка отправится анонимно
+            </label>
           </div>
         </div>
       </section>
@@ -95,7 +143,7 @@
     </button>
 
     <button id="new-button" class="action" type="button" hidden>
-      Написать новое
+      Написать новое пожелание
     </button>
 
     <div id="withdraw-confirm" class="confirm" hidden>
@@ -104,9 +152,11 @@
         новое пожелание. Если не отправить новое, 31 декабря открытка Вам
         не придёт.
       </p>
+
       <button id="confirm-withdraw-button" class="action" type="button">
         Да, отменить
       </button>
+
       <button id="cancel-withdraw-button" class="action secondary" type="button">
         Оставить
       </button>
@@ -119,15 +169,20 @@
     </footer>
   </main>
 
+  <!-- Окно после отправки пожелания -->
   <div id="success-modal" class="modal" hidden>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="success-title">
-      <h2 id="success-title">Пожелание отправлено!</h2>
+    <div
+      class="modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="success-title"
+    >
+      <h2 id="success-title">Письмо поступило на почту</h2>
+
       <p>
-        Мы скоро его прочитаем — и Вы станете участником Новогодней почты.
+        Ваше пожелание принято и скоро отправится в путь!
       </p>
-      <p>
-        31 декабря Вас будет ждать открытка от другого участника Клуба.
-      </p>
+
       <button id="success-close" class="action" type="button">
         Хорошо
       </button>
