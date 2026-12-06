@@ -918,98 +918,27 @@ footer {
   }
 }
 
-/* ---------- Появление открытки: рассеивается иней ---------- */
+/* ---------- Мягкое появление открытки ---------- */
 
 .received-card-view.is-revealing .postcard-wrap,
 .received-card-view.is-revealing .received-video-card,
 .received-card-view.is-revealing .card-download {
-  animation: cardReveal 1.5s ease-out both;
+  animation: cardReveal 0.8s ease-out both;
 }
 
 @keyframes cardReveal {
-  0% {
+  from {
     opacity: 0;
-    filter: blur(14px);
-    transform: translateY(18px) scale(0.96);
+    transform: translateY(10px) scale(0.99);
   }
-  35% {
-    opacity: 0;
-  }
-  100% {
+  to {
     opacity: 1;
-    filter: blur(0);
-    transform: none;
-  }
-}
-
-.frost {
-  position: absolute;
-  inset: -30px -22px;
-  z-index: 10;
-  pointer-events: none;
-}
-
-.frost-puff {
-  position: absolute;
-  width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle closest-side,
-    rgba(240, 246, 255, 0.95) 0%,
-    rgba(214, 230, 255, 0.7) 45%,
-    rgba(214, 230, 255, 0) 100%
-  );
-  filter: blur(6px);
-  opacity: 0;
-  transform: translate(-50%, -50%) scale(0.6);
-  animation: frostPuff 1.7s ease-out var(--delay) both;
-}
-
-@keyframes frostPuff {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.6);
-  }
-  22% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.7);
-  }
-}
-
-.frost-spark {
-  position: absolute;
-  width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.85);
-  opacity: 0;
-  animation: frostSpark 1.8s ease-out var(--delay) both;
-}
-
-@keyframes frostSpark {
-  0% {
-    opacity: 0;
-    transform: scale(0);
-  }
-  30% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-22px) scale(0.4);
+    transform: translateY(0) scale(1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .approved-view.is-waiting .envelope-seal,
-  .frost { animation: none; }
-
-  .frost { display: none; }
+  .approved-view.is-waiting .envelope-seal {
+    animation: none;
+  }
 }
