@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -10,9 +11,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Literata:opsz,wght@7..72,400;7..72,500&display=swap">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="wish-card.css">
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="script.js" defer></script>
+  <script src="wish-card-renderer.js" defer></script>
 </head>
 
 <body>
@@ -81,7 +84,6 @@
       </section>
     </div>
 
-    <!-- Экран одобренного пожелания и запечатанного конверта -->
     <section id="approved-view" class="approved-view" hidden>
       <h2 id="approved-title">Ждёт отправления</h2>
 
@@ -111,7 +113,6 @@
       </button>
     </section>
 
-    <!-- Полученная открытка -->
     <section id="received-card-view" class="received-card-view" hidden>
       <div id="received-wish-card" class="postcard-wrap" hidden>
         <section class="postcard received-postcard">
@@ -134,7 +135,6 @@
         <p id="received-video-caption" class="video-caption"></p>
       </div>
 
-      <!-- Общая ссылка для любой открытки; href появляется, когда файл готов -->
       <a id="download-card" class="card-download" hidden>
         Скачать открытку
       </a>
@@ -171,7 +171,6 @@
     </footer>
   </main>
 
-  <!-- Уведомление об успешной отправке -->
   <div id="success-modal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="success-title">
       <h2 id="success-title">Письмо поступило на почту</h2>
@@ -184,7 +183,6 @@
     </div>
   </div>
 
-  <!-- Уведомление об отклонении пожелания -->
   <div id="rejected-modal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="rejected-title">
       <h2 id="rejected-title">Письмо не прошло сортировку</h2>
