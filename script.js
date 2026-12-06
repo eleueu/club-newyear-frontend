@@ -169,6 +169,7 @@ function showPreviewEnvelope() {
   withdrawButton.hidden = true;
 
   const previewLabel = document.createElement('p');
+  previewLabel.className = 'preview-mode-label';
   previewLabel.textContent = 'ТЕСТОВЫЙ РЕЖИМ';
   previewLabel.style.marginTop = '12px';
   previewLabel.style.fontSize = '11px';
@@ -482,7 +483,7 @@ downloadCard.addEventListener('click', (event) => {
 
 const WAITING_TEXT = 'Волшебство вот-вот случится…';
 const ENVELOPE_OPENING_MS = 1350;
-const CARD_REVEAL_MS = 2200;
+const CARD_REVEAL_MS = 800;
 
 function prefersReducedMotion() {
   return Boolean(
@@ -507,46 +508,8 @@ async function playEnvelopeOpening() {
   await wait(ENVELOPE_OPENING_MS);
 }
 
-// Облако инея с искрами: рассеивается и открывает открытку.
-function spawnFrost() {
-  const frost = document.createElement('div');
-  frost.className = 'frost';
-  frost.setAttribute('aria-hidden', 'true');
-
-  const random = (min, max) => min + Math.random() * (max - min);
-
-  for (let i = 0; i < 9; i += 1) {
-    const x = random(10, 90);
-    const y = random(8, 92);
-
-    const puff = document.createElement('span');
-    puff.className = 'frost-puff';
-    puff.style.left = `${x}%`;
-    puff.style.top = `${y}%`;
-    puff.style.setProperty('--size', `${random(150, 240)}px`);
-    puff.style.setProperty('--dx', `${(x - 50) * 3.2}px`);
-    puff.style.setProperty('--dy', `${(y - 50) * 2.4}px`);
-    puff.style.setProperty('--delay', `${random(0, 0.25)}s`);
-
-    frost.appendChild(puff);
-  }
-
-  for (let i = 0; i < 22; i += 1) {
-    const spark = document.createElement('span');
-    spark.className = 'frost-spark';
-    spark.style.left = `${random(2, 98)}%`;
-    spark.style.top = `${random(2, 98)}%`;
-    spark.style.setProperty('--size', `${random(2, 5)}px`);
-    spark.style.setProperty('--delay', `${random(0.2, 1.1)}s`);
-
-    frost.appendChild(spark);
-  }
-
-  receivedCardView.appendChild(frost);
-
-  return frost;
-}
-
+// Лёгкое появление открытки без тяжёлого облака размытия и частиц.
+// Анимируются только opacity и transform — это заметно легче для WebView.
 function playCardReveal() {
   if (prefersReducedMotion()) {
     return;
@@ -554,11 +517,8 @@ function playCardReveal() {
 
   receivedCardView.classList.add('is-revealing');
 
-  const frost = spawnFrost();
-
   setTimeout(() => {
     receivedCardView.classList.remove('is-revealing');
-    frost.remove();
   }, CARD_REVEAL_MS);
 }
 
