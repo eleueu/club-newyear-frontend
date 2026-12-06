@@ -39,7 +39,7 @@ const openCardButton = document.getElementById('open-card-button');
 
 const receivedWishText = document.getElementById('received-wish-text');
 const receivedWishSignature = document.getElementById('received-wish-signature');
-const receivedVideoTitle = document.getElementById('received-video-title');
+const receivedVideoCaption = document.getElementById('received-video-caption');
 const receivedVideo = document.getElementById('received-video');
 const downloadVideo = document.getElementById('download-video');
 
@@ -226,9 +226,8 @@ function showPreviewVideo() {
   receivedWishCard.hidden = true;
   receivedVideoCard.hidden = false;
 
-  receivedVideoTitle.textContent = 'Видеооткрытка';
-
   receivedVideo.hidden = true;
+  receivedVideoCaption.hidden = true;
   downloadVideo.hidden = true;
 
   let note = document.getElementById('preview-video-note');
@@ -336,50 +335,102 @@ function releaseVideoUrl() {
 
 // Видео не скачивается целиком: плеер стримит его напрямую по
 // подписанной ссылке, которую backend выдал в /api/my-card.
-// Воспроизведение начинается сразу, перемотка идёт через Range-запросы.
-function loadVideoCard(card) {
-  receivedVideoCard.hidden = false;
-  receivedWishCard.hidden = true;
+// Открытка показывается только когда видео готово к показу, чтобы
+// пользователь не видел пустой плеер: пока идёт загрузка, на экране
+// остаётся конверт.
+const VIDEO_CAPTION_ROLE = 'Член Клуба классической музыки МГУ';
+const VIDEO_LOAD_TIMEOUT_MS = 30000;
+const VIDEO_METADATA_GRACE_MS = 2500;
 
-  receivedVideo.hidden = false;
-  downloadVideo.hidden = false;
+function makeVideoCaption(name) {
+  const cleanName = (name || '').trim();
 
-  const previewNote = document.getElementById('preview-video-note');
-  if (previewNote) previewNote.hidden = true;
-
-  receivedVideoTitle.textContent = card.title || 'Видеооткрытка';
-
-  releaseVideoUrl();
-
-  const videoUrl = `${API_URL}${card.media_url}`;
-  const separator = videoUrl.includes('?') ? '&' : '?';
-
-  downloadVideo.href = `${videoUrl}${separator}download=1`;
-
-  status.textContent = 'Загружаем видеооткрытку…';
-
-  receivedVideo.preload = 'auto';
-
-  // #t=0.001 помогает iOS показать первый кадр до нажатия на play
-  receivedVideo.src = `${videoUrl}#t=0.001`;
-  receivedVideo.load();
+  return cleanName
+    ? `${cleanName}, ${VIDEO_CAPTION_ROLE}`
+    : VIDEO_CAPTION_ROLE;
 }
 
-receivedVideo.addEventListener('loadedmetadata', () => {
-  if (receivedVideo.getAttribute('src')) {
-    status.textContent = '';
-  }
-});
+function loadVideoCard(card) {
+  return new Promise((resolve, reject) => {
+    const previewNote = document.getElementById('preview-video-note');
+    if (previewNote) previewNote.hidden = true;
 
+    receivedVideo.hidden = false;
+    receivedVideoCaption.hidden = false;
+    downloadVideo.hidden = false;
+
+    receivedVideoCaption.textContent = makeVideoCaption(card.title);
+
+    releaseVideoUrl();
+
+    const videoUrl = `${API_URL}${card.media_url}`;
+    const separator = videoUrl.includes('?') ? '&' : '?';
+
+    downloadVideo.href = `${videoUrl}${separator}download=1`;
+
+    let graceTimer = null;
+    let hardTimer = null;
+
+    const cleanup = () => {
+      clearTimeout(graceTimer);
+      clearTimeout(hardTimer);
+
+      receivedVideo.removeEventListener('loadeddata', onReady);
+      receivedVideo.removeEventListener('loadedmetadata', onMetadata);
+      receivedVideo.removeEventListener('error', onError);
+    };
+
+    const fail = (message) => {
+      cleanup();
+      releaseVideoUrl();
+      reject(new Error(message));
+    };
+
+    // Первый кадр готов — можно показывать открытку.
+    function onReady() {
+      cleanup();
+      resolve();
+    }
+
+    // Размеры уже известны. Если первый кадр не придёт (так бывает
+    // на некоторых устройствах), всё равно не держим пользователя.
+    function onMetadata() {
+      graceTimer = setTimeout(onReady, VIDEO_METADATA_GRACE_MS);
+    }
+
+    function onError() {
+      console.error('Ошибка загрузки видео:', receivedVideo.error);
+      fail('Не удалось загрузить видеооткрытку. Попробуйте позже.');
+    }
+
+    hardTimer = setTimeout(() => {
+      fail(
+        'Видео загружается слишком долго. Проверьте интернет и попробуйте ещё раз.'
+      );
+    }, VIDEO_LOAD_TIMEOUT_MS);
+
+    receivedVideo.addEventListener('loadeddata', onReady);
+    receivedVideo.addEventListener('loadedmetadata', onMetadata);
+    receivedVideo.addEventListener('error', onError);
+
+    receivedVideo.preload = 'auto';
+
+    // #t=0.001 помогает iOS показать первый кадр до нажатия на play
+    receivedVideo.src = `${videoUrl}#t=0.001`;
+    receivedVideo.load();
+  });
+}
+
+// Ошибки уже после показа открытки (обрыв сети во время просмотра).
 receivedVideo.addEventListener('error', () => {
-  if (!receivedVideo.getAttribute('src')) {
+  if (!receivedVideo.getAttribute('src') || receivedCardView.hidden) {
     return;
   }
 
   console.error('Ошибка воспроизведения видео:', receivedVideo.error);
 
   status.textContent =
-    'Не удалось загрузить видеооткрытку. Закройте приложение и откройте снова.';
+    'Не удалось воспроизвести видео. Закройте приложение и откройте снова.';
 });
 
 // В Telegram 8.0+ скачивание лучше отдать самому Telegram:
@@ -429,13 +480,15 @@ async function openTestVideoCard() {
 
     stopCardPolling();
 
+    // Пока видео готовится, на экране остаётся конверт.
+    await loadVideoCard(card);
+
     approvedView.hidden = true;
     receivedCardView.hidden = false;
     receivedWishCard.hidden = true;
     receivedVideoCard.hidden = false;
 
-    // Используем существующую функцию загрузки видео.
-    await loadVideoCard(card);
+    status.textContent = '';
 
     receivedCardView.scrollIntoView({
       behavior: 'smooth',
@@ -486,13 +539,24 @@ async function openReceivedCard() {
 
     stopCardPolling();
 
-    approvedView.hidden = true;
-    receivedCardView.hidden = false;
+    if (card.type === 'video') {
+      // Пока видео готовится, на экране остаётся конверт.
+      await loadVideoCard(card);
 
-    receivedWishCard.hidden = true;
-    receivedVideoCard.hidden = true;
+      approvedView.hidden = true;
+      receivedCardView.hidden = false;
 
-    if (card.type === 'wish') {
+      receivedWishCard.hidden = true;
+      receivedVideoCard.hidden = false;
+
+      status.textContent = '';
+    } else if (card.type === 'wish') {
+      approvedView.hidden = true;
+      receivedCardView.hidden = false;
+
+      receivedWishCard.hidden = true;
+      receivedVideoCard.hidden = true;
+
       releaseVideoUrl();
 
       receivedVideo.hidden = false;
@@ -511,8 +575,6 @@ async function openReceivedCard() {
 
       receivedWishCard.hidden = false;
       status.textContent = '';
-    } else if (card.type === 'video') {
-      await loadVideoCard(card);
     } else {
       throw new Error('Сервер вернул неизвестный тип открытки.');
     }
