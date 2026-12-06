@@ -246,7 +246,11 @@
 
     const version = ++renderVersion;
 
-    const imageIndex = getCardIndex(text, signature);
+    const previewIndex = window.__wishCardPreviewIndex;
+
+    const imageIndex = Number.isInteger(previewIndex)
+      ? previewIndex
+      : getCardIndex(text, signature);
     const imagePath = CARD_IMAGES[imageIndex];
 
     try {
