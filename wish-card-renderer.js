@@ -20,8 +20,13 @@
   const wishSignature = document.getElementById("received-wish-signature");
   const downloadLink = document.getElementById("download-card");
 
-  if (!wishCard || !postcardSurface || !wishText ||
-      !wishSignature || !downloadLink) {
+  if (
+    !wishCard ||
+    !postcardSurface ||
+    !wishText ||
+    !wishSignature ||
+    !downloadLink
+  ) {
     return;
   }
 
@@ -29,7 +34,7 @@
   let renderTimeout = null;
   let renderVersion = 0;
 
-  // Один и тот же текст всегда получает один и тот же фон.
+  // Один и тот же текст получает один и тот же фон.
   function getCardIndex(text, signature) {
     const source = `${text}|${signature}`;
     let hash = 2166136261;
@@ -49,7 +54,7 @@
     }
   }
 
-  // Разбиваем текст на строки, чтобы он помещался на открытке.
+  // Перенос текста с сохранением абзацев.
   function wrapText(context, text, maxWidth) {
     const paragraphs = String(text).split("\n");
     const lines = [];
@@ -77,6 +82,7 @@
           line = "";
         }
 
+        // Разбиваем очень длинное слово, если оно не помещается.
         if (context.measureText(word).width > maxWidth) {
           let part = "";
 
@@ -108,48 +114,48 @@
     return lines;
   }
 
-  function getFontSize(context, text, maxWidth, maxHeight) {
-    let fontSize = 42;
-    const minFontSize = 22;
+  // Подбираем размер, начиная с точного размера поля ввода — 24 px.
+  function getFontSize(context, text, maxWidth, maxHeight, scale) {
+    const baseSize = 24;
+    const minSize = 14;
 
-    while (fontSize >= minFontSize) {
-      context.font = `${fontSize}px ${FONT_FAMILY}`;
+    for (let size = baseSize; size >= minSize; size -= 0.5) {
+      context.font = `${size * scale}px ${FONT_FAMILY}`;
 
       const lines = wrapText(context, text, maxWidth);
-      const lineHeight = fontSize * 1.45;
+      const lineHeight = (size * 28 / 24) * scale;
 
       if (lines.length * lineHeight <= maxHeight) {
-        return fontSize;
+        return size;
       }
-
-      fontSize -= 1;
     }
 
-    return minFontSize;
+    return minSize;
   }
 
-  // Рисуем основное пожелание.
-  function drawWishText(context, text, width, height) {
+  // Рисуем пожелание.
+  function drawWishText(context, text, width, height, scale) {
     const left = width * 0.14;
     const maxWidth = width * 0.72;
-
-    const top = height * 0.27;
-    const maxHeight = height * 0.39;
+    const top = height * 0.25;
+    const maxHeight = height * 0.43;
 
     const fontSize = getFontSize(
       context,
       text,
       maxWidth,
-      maxHeight
+      maxHeight,
+      scale
     );
 
-    context.font = `${fontSize}px ${FONT_FAMILY}`;
-    context.fillStyle = "#493725";
+    const lineHeight = fontSize * 28 / 24 * scale;
+
+    context.font = `${fontSize * scale}px ${FONT_FAMILY}`;
+    context.fillStyle = "#000000";
     context.textAlign = "center";
     context.textBaseline = "middle";
 
     const lines = wrapText(context, text, maxWidth);
-    const lineHeight = fontSize * 1.45;
     const totalHeight = lines.length * lineHeight;
 
     let y = top + (maxHeight - totalHeight) / 2 + lineHeight / 2;
@@ -168,30 +174,31 @@
     return fontSize;
   }
 
-  // Подпись использует тот же размер шрифта, что и пожелание.
-  function drawSignature(context, signature, width, height, fontSize) {
+  // Подпись — тот же шрифт, размер и цвет.
+  function drawSignature(
+    context,
+    signature,
+    width,
+    height,
+    fontSize,
+    scale
+  ) {
     const left = width * 0.14;
     const maxWidth = width * 0.72;
-
     const top = height * 0.79;
     const maxHeight = height * 0.17;
 
-    context.font = `${fontSize}px ${FONT_FAMILY}`;
-    context.fillStyle = "#75452f";
+    const lineHeight = fontSize * 28 / 24 * scale;
+
+    context.font = `${fontSize * scale}px ${FONT_FAMILY}`;
+    context.fillStyle = "#000000";
     context.textAlign = "center";
     context.textBaseline = "middle";
 
     const lines = wrapText(context, signature, maxWidth);
-    const lineHeight = fontSize * 1.45;
     const totalHeight = lines.length * lineHeight;
 
-    let y = top + lineHeight / 2;
-
-    // Если подпись длинная, уменьшаем только межстрочный
-    // интервал, но не размер шрифта.
-    if (totalHeight > maxHeight) {
-      y = top + (maxHeight - totalHeight) / 2 + lineHeight / 2;
-    }
+    let y = top + (maxHeight - totalHeight) / 2 + lineHeight / 2;
 
     for (const line of lines) {
       context.fillText(
@@ -222,17 +229,17 @@
       return;
     }
 
-    // Берём именно текст пожелания, отправленный участником.
+    // Получаем именно отправленный текст пожелания.
     const text = wishText.textContent.trim();
 
     if (!text) {
       return;
     }
 
-    // Если подпись не указана, используем согласованную фразу.
+    // Используем подпись отправителя или согласованный анонимный вариант.
     let signature = wishSignature.textContent.trim();
 
-    if (!signature) {
+    if (!signature || signature.toLowerCase() === "анонимно") {
       signature = ANONYMOUS_SIGNATURE;
       wishSignature.textContent = signature;
     }
@@ -243,7 +250,7 @@
     const imagePath = CARD_IMAGES[imageIndex];
 
     try {
-      // Загружаем нужный шрифт.
+      // Загружаем шрифт.
       if (document.fonts && document.fonts.load) {
         await document.fonts.load(`24px ${FONT_FAMILY}`);
       }
@@ -257,7 +264,6 @@
         return;
       }
 
-      // Создаём изображение в исходном размере фоновой картинки.
       const canvas = document.createElement("canvas");
       canvas.width = image.naturalWidth;
       canvas.height = image.naturalHeight;
@@ -268,7 +274,7 @@
         throw new Error("Не удалось подготовить изображение");
       }
 
-      // Сначала рисуем фон.
+      // Фон открытки.
       context.drawImage(
         image,
         0,
@@ -285,21 +291,27 @@
         return;
       }
 
-      // Затем пожелание.
+      // Масштабируем 24 CSS-пикселя под реальный размер фоновой картинки.
+      const displayWidth = postcardSurface.clientWidth || 314;
+      const scale = canvas.width / displayWidth;
+
+      // Пожелание.
       const fontSize = drawWishText(
         context,
         text,
         canvas.width,
-        canvas.height
+        canvas.height,
+        scale
       );
 
-      // И подпись тем же размером шрифта.
+      // Подпись с тем же размером.
       drawSignature(
         context,
         signature,
         canvas.width,
         canvas.height,
-        fontSize
+        fontSize,
+        scale
       );
 
       const blob = await canvasToBlob(canvas);
@@ -312,14 +324,24 @@
 
       currentObjectUrl = URL.createObjectURL(blob);
 
-      // Важно: фон задаём непосредственно элементу открытки.
+      // Фон устанавливается непосредственно на открытку.
       postcardSurface.style.setProperty(
         "--wish-card-image",
         `url("${imagePath}")`
       );
 
-      // Скачивание готового изображения.
-      // Само оформление ссылки здесь не меняем.
+      // Размер шрифта на экране согласован с PNG.
+      postcardSurface.style.setProperty(
+        "--wish-font-size",
+        `${fontSize}px`
+      );
+
+      postcardSurface.style.setProperty(
+        "--wish-line-height",
+        `${fontSize * 28 / 24}px`
+      );
+
+      // Ссылка и её оформление остаются прежними.
       downloadLink.href = currentObjectUrl;
       downloadLink.download = "novogodnyaya-otkrytka.png";
       downloadLink.hidden = false;
@@ -357,7 +379,7 @@
     attributeFilter: ["hidden"]
   });
 
-  // Не даём старому обработчику перехватить blob-ссылку.
+  // Не даём старому обработчику перехватить скачивание blob-файла.
   downloadLink.addEventListener("click", (event) => {
     if (downloadLink.href.startsWith("blob:")) {
       event.stopImmediatePropagation();
