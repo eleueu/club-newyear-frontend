@@ -1,4 +1,3 @@
-
 const tg = window.Telegram?.WebApp;
 
 const API_URL = 'https://club-newyear-backend-production.up.railway.app';
@@ -72,7 +71,6 @@ let currentWish = null;
 let cardPollingTimer = null;
 let cardCheckInProgress = false;
 let availableCard = null;
-let videoObjectUrl = null;
 
 // Подготавливаем Mini App к работе внутри Telegram
 if (tg) {
@@ -334,14 +332,12 @@ function releaseVideoUrl() {
   receivedVideo.load();
 
   downloadVideo.removeAttribute('href');
-
-  if (videoObjectUrl) {
-    URL.revokeObjectURL(videoObjectUrl);
-    videoObjectUrl = null;
-  }
 }
 
-async function loadVideoCard(card) {
+// Видео не скачивается целиком: плеер стримит его напрямую по
+// подписанной ссылке, которую backend выдал в /api/my-card.
+// Воспроизведение начинается сразу, перемотка идёт через Range-запросы.
+function loadVideoCard(card) {
   receivedVideoCard.hidden = false;
   receivedWishCard.hidden = true;
 
@@ -353,61 +349,65 @@ async function loadVideoCard(card) {
 
   receivedVideoTitle.textContent = card.title || 'Видеооткрытка';
 
+  releaseVideoUrl();
+
+  const videoUrl = `${API_URL}${card.media_url}`;
+  const separator = videoUrl.includes('?') ? '&' : '?';
+
+  downloadVideo.href = `${videoUrl}${separator}download=1`;
+
   status.textContent = 'Загружаем видеооткрытку…';
-  openCardButton.disabled = true;
+
+  receivedVideo.preload = 'auto';
+
+  // #t=0.001 помогает iOS показать первый кадр до нажатия на play
+  receivedVideo.src = `${videoUrl}#t=0.001`;
+  receivedVideo.load();
+}
+
+receivedVideo.addEventListener('loadedmetadata', () => {
+  if (receivedVideo.getAttribute('src')) {
+    status.textContent = '';
+  }
+});
+
+receivedVideo.addEventListener('error', () => {
+  if (!receivedVideo.getAttribute('src')) {
+    return;
+  }
+
+  console.error('Ошибка воспроизведения видео:', receivedVideo.error);
+
+  status.textContent =
+    'Не удалось загрузить видеооткрытку. Закройте приложение и откройте снова.';
+});
+
+// В Telegram 8.0+ скачивание лучше отдать самому Telegram:
+// обычная ссылка в Mini App может не сохранить файл.
+downloadVideo.addEventListener('click', (event) => {
+  const url = downloadVideo.href;
+
+  if (
+    !url ||
+    !tg ||
+    typeof tg.downloadFile !== 'function' ||
+    !tg.isVersionAtLeast?.('8.0')
+  ) {
+    return;
+  }
+
+  event.preventDefault();
 
   try {
-    const response = await fetch(`${API_URL}${card.media_url}`, {
-      method: 'GET',
-      headers: {
-        'Authorization': `tma ${tg.initData}`
-      }
+    tg.downloadFile({
+      url,
+      file_name: 'novogodnyaya-otkrytka.mp4'
     });
-
-    if (!response.ok) {
-      let detail = '';
-
-      try {
-        const errorData = await response.json();
-        detail = errorData.detail || '';
-      } catch {
-        // Ответ может быть не в формате JSON.
-      }
-
-      if (response.status === 401) {
-        throw new Error(
-          'Сессия устарела. Закройте приложение и откройте снова.'
-        );
-      }
-
-            throw new Error(
-        detail === 'Video card not found' ||
-        detail === 'Video card file not found' ||
-        detail === 'Test video card not found' ||
-        detail === 'Test video file not found'
-          ? 'Не удалось найти видеооткрытку. Проверьте тестовую карточку и файл videos/test.mp4.'
-          : 'Не удалось загрузить видеооткрытку. Попробуйте позже.'
-      );
-    }
-
-    const videoBlob = await response.blob();
-
-    releaseVideoUrl();
-
-    videoObjectUrl = URL.createObjectURL(videoBlob);
-
-    receivedVideo.src = videoObjectUrl;
-    downloadVideo.href = videoObjectUrl;
-
-    status.textContent = '';
   } catch (error) {
-    console.error(error);
-    status.textContent =
-      error.message || 'Не удалось загрузить видеооткрытку.';
-  } finally {
-    openCardButton.disabled = false;
+    console.warn(error);
+    tg.openLink(url);
   }
-}
+});
 
 async function openTestVideoCard() {
   if (!checkTelegram()) {
