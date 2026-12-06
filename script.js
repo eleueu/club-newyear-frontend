@@ -41,7 +41,7 @@ const receivedWishText = document.getElementById('received-wish-text');
 const receivedWishSignature = document.getElementById('received-wish-signature');
 const receivedVideoCaption = document.getElementById('received-video-caption');
 const receivedVideo = document.getElementById('received-video');
-const downloadVideo = document.getElementById('download-video');
+const downloadCard = document.getElementById('download-card');
 
 const withdrawButton = document.getElementById('withdraw-button');
 const withdrawConfirm = document.getElementById('withdraw-confirm');
@@ -207,7 +207,7 @@ function showPreviewWish() {
   releaseVideoUrl();
 
   receivedVideo.hidden = false;
-  downloadVideo.hidden = false;
+  downloadCard.hidden = false;
 
   receivedWishText.textContent =
     'Пусть в новом году будет больше музыки, вдохновения, радостных встреч и маленьких чудес. Желаю исполнения самых светлых желаний!';
@@ -228,7 +228,7 @@ function showPreviewVideo() {
 
   receivedVideo.hidden = true;
   receivedVideoCaption.hidden = true;
-  downloadVideo.hidden = true;
+  downloadCard.hidden = true;
 
   let note = document.getElementById('preview-video-note');
 
@@ -250,7 +250,17 @@ function showPreviewVideo() {
   note.hidden = false;
 }
 
-function openPreviewCard() {
+async function openPreviewCard() {
+  openCardButton.disabled = true;
+  approvedView.classList.add('is-waiting');
+  status.textContent = WAITING_TEXT;
+
+  await wait(900);
+
+  status.textContent = '';
+  await playEnvelopeOpening();
+
+  approvedView.classList.remove('is-waiting', 'is-opening');
   approvedView.hidden = true;
   receivedCardView.hidden = false;
 
@@ -260,10 +270,14 @@ function openPreviewCard() {
     showPreviewWish();
   }
 
+  playCardReveal();
+
   receivedCardView.scrollIntoView({
     behavior: 'smooth',
     block: 'start'
   });
+
+  openCardButton.disabled = false;
 }
 
 
@@ -330,7 +344,8 @@ function releaseVideoUrl() {
   receivedVideo.removeAttribute('src');
   receivedVideo.load();
 
-  downloadVideo.removeAttribute('href');
+  downloadCard.removeAttribute('href');
+  delete downloadCard.dataset.fileName;
 }
 
 // Видео не скачивается целиком: плеер стримит его напрямую по
@@ -357,7 +372,7 @@ function loadVideoCard(card) {
 
     receivedVideo.hidden = false;
     receivedVideoCaption.hidden = false;
-    downloadVideo.hidden = false;
+    downloadCard.hidden = false;
 
     receivedVideoCaption.textContent = makeVideoCaption(card.title);
 
@@ -366,7 +381,8 @@ function loadVideoCard(card) {
     const videoUrl = `${API_URL}${card.media_url}`;
     const separator = videoUrl.includes('?') ? '&' : '?';
 
-    downloadVideo.href = `${videoUrl}${separator}download=1`;
+    downloadCard.href = `${videoUrl}${separator}download=1`;
+    downloadCard.dataset.fileName = 'novogodnyaya-otkrytka.mp4';
 
     let graceTimer = null;
     let hardTimer = null;
@@ -400,12 +416,12 @@ function loadVideoCard(card) {
 
     function onError() {
       console.error('Ошибка загрузки видео:', receivedVideo.error);
-      fail('Не удалось загрузить видеооткрытку. Попробуйте позже.');
+      fail('Не удалось открыть открытку. Попробуйте позже.');
     }
 
     hardTimer = setTimeout(() => {
       fail(
-        'Видео загружается слишком долго. Проверьте интернет и попробуйте ещё раз.'
+        'Открытка загружается слишком долго. Проверьте интернет и попробуйте ещё раз.'
       );
     }, VIDEO_LOAD_TIMEOUT_MS);
 
@@ -435,8 +451,8 @@ receivedVideo.addEventListener('error', () => {
 
 // В Telegram 8.0+ скачивание лучше отдать самому Telegram:
 // обычная ссылка в Mini App может не сохранить файл.
-downloadVideo.addEventListener('click', (event) => {
-  const url = downloadVideo.href;
+downloadCard.addEventListener('click', (event) => {
+  const url = downloadCard.href;
 
   if (
     !url ||
@@ -452,7 +468,7 @@ downloadVideo.addEventListener('click', (event) => {
   try {
     tg.downloadFile({
       url,
-      file_name: 'novogodnyaya-otkrytka.mp4'
+      file_name: downloadCard.dataset.fileName || 'novogodnyaya-otkrytka'
     });
   } catch (error) {
     console.warn(error);
@@ -460,19 +476,184 @@ downloadVideo.addEventListener('click', (event) => {
   }
 });
 
+// -------------------------
+// Открытие конверта и показ открытки
+// -------------------------
+
+const WAITING_TEXT = 'Волшебство вот-вот случится…';
+const ENVELOPE_OPENING_MS = 1350;
+const CARD_REVEAL_MS = 2200;
+
+function prefersReducedMotion() {
+  return Boolean(
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Печать вспыхивает, конверт наклоняется и уходит вниз.
+async function playEnvelopeOpening() {
+  if (prefersReducedMotion() || approvedView.hidden) {
+    return;
+  }
+
+  approvedView.classList.remove('is-waiting');
+  approvedView.classList.add('is-opening');
+
+  await wait(ENVELOPE_OPENING_MS);
+}
+
+// Облако инея с искрами: рассеивается и открывает открытку.
+function spawnFrost() {
+  const frost = document.createElement('div');
+  frost.className = 'frost';
+  frost.setAttribute('aria-hidden', 'true');
+
+  const random = (min, max) => min + Math.random() * (max - min);
+
+  for (let i = 0; i < 9; i += 1) {
+    const x = random(10, 90);
+    const y = random(8, 92);
+
+    const puff = document.createElement('span');
+    puff.className = 'frost-puff';
+    puff.style.left = `${x}%`;
+    puff.style.top = `${y}%`;
+    puff.style.setProperty('--size', `${random(150, 240)}px`);
+    puff.style.setProperty('--dx', `${(x - 50) * 3.2}px`);
+    puff.style.setProperty('--dy', `${(y - 50) * 2.4}px`);
+    puff.style.setProperty('--delay', `${random(0, 0.25)}s`);
+
+    frost.appendChild(puff);
+  }
+
+  for (let i = 0; i < 22; i += 1) {
+    const spark = document.createElement('span');
+    spark.className = 'frost-spark';
+    spark.style.left = `${random(2, 98)}%`;
+    spark.style.top = `${random(2, 98)}%`;
+    spark.style.setProperty('--size', `${random(2, 5)}px`);
+    spark.style.setProperty('--delay', `${random(0.2, 1.1)}s`);
+
+    frost.appendChild(spark);
+  }
+
+  receivedCardView.appendChild(frost);
+
+  return frost;
+}
+
+function playCardReveal() {
+  if (prefersReducedMotion()) {
+    return;
+  }
+
+  receivedCardView.classList.add('is-revealing');
+
+  const frost = spawnFrost();
+
+  setTimeout(() => {
+    receivedCardView.classList.remove('is-revealing');
+    frost.remove();
+  }, CARD_REVEAL_MS);
+}
+
+// Показывает открытку любого типа. Пока видео готовится,
+// на экране остаётся конверт.
+async function presentCard(card, { animate = true, markOpened = true } = {}) {
+  if (card.type === 'video') {
+    await loadVideoCard(card);
+  } else if (card.type === 'wish') {
+    releaseVideoUrl();
+
+    receivedWishText.textContent = card.wish?.text || '';
+
+    receivedWishSignature.textContent =
+      card.wish?.signature ||
+      'От анонимного участника Клуба классической музыки МГУ';
+
+    receivedWishSignature.classList.toggle(
+      'is-signed',
+      Boolean(card.wish?.signature)
+    );
+
+    // Картинка для скачивания появится, когда backend начнёт её отдавать.
+    if (card.download_url) {
+      downloadCard.href = `${API_URL}${card.download_url}`;
+      downloadCard.dataset.fileName = 'novogodnyaya-otkrytka.png';
+    }
+  } else {
+    throw new Error('Сервер вернул неизвестный тип открытки.');
+  }
+
+  if (animate) {
+    await playEnvelopeOpening();
+  }
+
+  resetScreen();
+
+  postcardWrap.hidden = true;
+  receivedCardView.hidden = false;
+  receivedWishCard.hidden = card.type !== 'wish';
+  receivedVideoCard.hidden = card.type !== 'video';
+  downloadCard.hidden = !downloadCard.getAttribute('href');
+
+  if (animate) {
+    playCardReveal();
+  }
+
+  receivedCardView.scrollIntoView({
+    behavior: animate ? 'smooth' : 'auto',
+    block: 'start'
+  });
+
+  // Запоминаем первое открытие, чтобы при следующем входе
+  // сразу показывать открытку, а не конверт.
+  if (markOpened && !card.opened) {
+    apiRequest('/api/my-card/opened', 'POST').catch((error) => {
+      console.warn('Не удалось сохранить отметку об открытии:', error);
+    });
+  }
+}
+
+// При повторном входе уже открытая открытка показывается сразу.
+async function tryShowOpenedCard() {
+  try {
+    const card = await apiRequest('/api/my-card');
+
+    if (!card.available || !card.opened) {
+      return false;
+    }
+
+    availableCard = card;
+
+    await presentCard(card, { animate: false });
+
+    return true;
+  } catch (error) {
+    console.warn('Не удалось сразу показать открытку:', error);
+    return false;
+  }
+}
+
 async function openTestVideoCard() {
   if (!checkTelegram()) {
     return;
   }
 
   openCardButton.disabled = true;
-  status.textContent = 'Открываем тестовую видеооткрытку…';
+  approvedView.classList.add('is-waiting');
+  status.textContent = WAITING_TEXT;
 
   try {
-    // Получаем информацию о тестовой карточке.
     const card = await apiRequest('/api/test-card');
 
     if (!card.available || card.type !== 'video' || !card.media_url) {
+      approvedView.classList.remove('is-waiting');
       status.textContent =
         'Тестовая видеооткрытка пока недоступна. Проверьте активную карточку и файл videos/test.mp4.';
       return;
@@ -480,26 +661,14 @@ async function openTestVideoCard() {
 
     stopCardPolling();
 
-    // Пока видео готовится, на экране остаётся конверт.
-    await loadVideoCard(card);
-
-    approvedView.hidden = true;
-    receivedCardView.hidden = false;
-    receivedWishCard.hidden = true;
-    receivedVideoCard.hidden = false;
-
-    status.textContent = '';
-
-    receivedCardView.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start'
-    });
+    await presentCard(card, { markOpened: false });
 
   } catch (error) {
-    console.error('Не удалось открыть тестовую видеооткрытку:', error);
+    console.error('Не удалось открыть тестовую открытку:', error);
 
+    approvedView.classList.remove('is-waiting');
     status.textContent =
-      error.message || 'Не удалось открыть тестовую видеооткрытку.';
+      error.message || 'Не удалось открыть открытку.';
 
   } finally {
     openCardButton.disabled = false;
@@ -515,7 +684,7 @@ async function openReceivedCard() {
 
   // Визуальный предварительный просмотр без обращения к backend.
   if (previewMode === 'wish' || previewMode === 'video') {
-    openPreviewCard();
+    await openPreviewCard();
     return;
   }
 
@@ -524,12 +693,14 @@ async function openReceivedCard() {
   }
 
   openCardButton.disabled = true;
-  status.textContent = 'Открываем письмо…';
+  approvedView.classList.add('is-waiting');
+  status.textContent = WAITING_TEXT;
 
   try {
     const card = await apiRequest('/api/my-card');
 
     if (!card.available) {
+      approvedView.classList.remove('is-waiting');
       status.textContent =
         'Открытка пока недоступна. Попробуйте немного позже.';
       return;
@@ -539,55 +710,15 @@ async function openReceivedCard() {
 
     stopCardPolling();
 
-    if (card.type === 'video') {
-      // Пока видео готовится, на экране остаётся конверт.
-      await loadVideoCard(card);
-
-      approvedView.hidden = true;
-      receivedCardView.hidden = false;
-
-      receivedWishCard.hidden = true;
-      receivedVideoCard.hidden = false;
-
-      status.textContent = '';
-    } else if (card.type === 'wish') {
-      approvedView.hidden = true;
-      receivedCardView.hidden = false;
-
-      receivedWishCard.hidden = true;
-      receivedVideoCard.hidden = true;
-
-      releaseVideoUrl();
-
-      receivedVideo.hidden = false;
-      downloadVideo.hidden = false;
-
-      receivedWishText.textContent = card.wish?.text || '';
-
-      receivedWishSignature.textContent =
-        card.wish?.signature ||
-        'От анонимного участника Клуба классической музыки МГУ';
-
-      receivedWishSignature.classList.toggle(
-        'is-signed',
-        Boolean(card.wish?.signature)
-      );
-
-      receivedWishCard.hidden = false;
-      status.textContent = '';
-    } else {
-      throw new Error('Сервер вернул неизвестный тип открытки.');
-    }
-
-    receivedCardView.scrollIntoView({
-      behavior: 'smooth',
-      block: 'start'
-    });
+    await presentCard(card);
 
   } catch (error) {
     console.error(error);
+
+    approvedView.classList.remove('is-waiting');
     status.textContent =
       error.message || 'Не удалось открыть открытку. Попробуйте позже.';
+
   } finally {
     openCardButton.disabled = false;
   }
@@ -597,7 +728,7 @@ function returnToEnvelope() {
   releaseVideoUrl();
 
   receivedVideo.hidden = false;
-  downloadVideo.hidden = false;
+  downloadCard.hidden = false;
 
   const previewNote = document.getElementById('preview-video-note');
   if (previewNote) previewNote.hidden = true;
@@ -752,13 +883,24 @@ async function playNextTrack() {
   await resumeCurrentTrack();
 }
 
+function stopMusic() {
+  musicEnabled = false;
+  audio.pause();
+
+  updateMusicButton();
+  musicMessage.textContent = '';
+}
+
+// Когда начинается видеооткрытка, музыка приложения выключается сама.
+receivedVideo.addEventListener('play', () => {
+  if (musicEnabled) {
+    stopMusic();
+  }
+});
+
 musicToggle.addEventListener('click', () => {
   if (musicEnabled) {
-    musicEnabled = false;
-    audio.pause();
-
-    updateMusicButton();
-    musicMessage.textContent = '';
+    stopMusic();
     return;
   }
 
@@ -914,6 +1056,9 @@ function resetScreen() {
   newButton.disabled = false;
   withdrawConfirm.hidden = true;
 
+  approvedView.classList.remove('is-waiting', 'is-opening');
+  receivedCardView.classList.remove('is-revealing');
+
   formNotice.textContent = '';
   status.textContent = '';
 
@@ -1014,6 +1159,11 @@ async function loadMyWish() {
     if (!wish) {
       showForm();
     } else if (['pending', 'approved', 'rejected'].includes(wish.status)) {
+      // Если открытка уже открывалась, показываем её сразу, без конверта.
+      if (wish.status === 'approved' && await tryShowOpenedCard()) {
+        return;
+      }
+
       showWish(wish);
 
       if (wish.status === 'rejected') {
