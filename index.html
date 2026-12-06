@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -125,17 +124,18 @@
       </div>
 
       <div id="received-video-card" class="received-video-card" hidden>
-        <h2 id="received-video-title">Видеооткрытка</h2>
         <video
           id="received-video"
           controls
           playsinline
-          preload="metadata"
+          preload="auto"
         ></video>
+
+        <p id="received-video-caption" class="video-caption"></p>
 
         <a
           id="download-video"
-          class="action download-action"
+          class="video-download"
           href="#"
           download="novogodnyaya-otkrytka.mp4"
         >
