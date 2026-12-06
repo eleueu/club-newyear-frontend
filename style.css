@@ -764,3 +764,63 @@ footer {
     height: 72px;
   }
 }
+
+
+/* ---------- Полученная открытка ---------- */
+
+.approved-view .action {
+  margin-top: 24px;
+}
+
+.received-card-view {
+  margin-top: 24px;
+  padding-bottom: 12px;
+}
+
+.received-postcard {
+  min-height: 400px;
+}
+
+.received-postcard h2 {
+  margin-bottom: 8px;
+}
+
+.received-postcard .lines {
+  min-height: calc(var(--row) * 7 + 16px);
+}
+
+.received-postcard .signature-saved {
+  min-height: 26px;
+}
+
+.received-video-card {
+  color: var(--paper);
+  text-align: center;
+}
+
+.received-video-card h2 {
+  margin-bottom: 18px;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-shadow: 0 0 15px var(--glow);
+}
+
+.received-video-card video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 65vh;
+  margin: 0 auto;
+  background: #000;
+  border-radius: 3px;
+}
+
+.download-action {
+  text-decoration: none;
+  line-height: 28px;
+}
+
+.received-card-view > .action {
+  margin-top: 24px;
+}
