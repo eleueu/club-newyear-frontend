@@ -3,8 +3,12 @@ const tg = window.Telegram?.WebApp;
 
 const API_URL = 'https://club-newyear-backend-production.up.railway.app';
 
-// Тестовый режим: ?preview=wish или ?preview=video
+// Предварительный просмотр макета: ?preview=wish или ?preview=video
 const previewMode = new URLSearchParams(window.location.search).get('preview');
+
+// Изолированная проверка настоящей видеооткрытки для администратора.
+const testVideoMode =
+  new URLSearchParams(window.location.search).get('test_video') === '1';
 
 const musicTracks = [
   'music/record_1.mp3',
@@ -174,6 +178,31 @@ function showPreviewEnvelope() {
   previewLabel.style.letterSpacing = '0.12em';
 
   approvedView.appendChild(previewLabel);
+}
+
+// Отдельный экран для проверки реального тестового видео.
+function showTestVideoEnvelope() {
+  resetScreen();
+
+  postcardWrap.hidden = true;
+  approvedView.hidden = false;
+
+  approvedTitle.textContent = 'Проверка видеооткрытки';
+  approvedDescription.textContent =
+    'Это закрытый тестовый режим. Откройте конверт, чтобы проверить настоящее видео.';
+
+  openCardButton.hidden = false;
+  withdrawButton.hidden = true;
+
+  const testLabel = document.createElement('p');
+  testLabel.className = 'preview-mode-label';
+  testLabel.textContent = 'ТЕСТОВЫЙ РЕЖИМ ПРОВЕРКИ ВИДЕО';
+  testLabel.style.marginTop = '12px';
+  testLabel.style.fontSize = '11px';
+  testLabel.style.opacity = '0.7';
+  testLabel.style.letterSpacing = '0.08em';
+
+  approvedView.appendChild(testLabel);
 }
 
 function showPreviewWish() {
@@ -351,10 +380,12 @@ async function loadVideoCard(card) {
         );
       }
 
-      throw new Error(
+            throw new Error(
         detail === 'Video card not found' ||
-        detail === 'Video card file not found'
-          ? 'Не удалось найти видеооткрытку.'
+        detail === 'Video card file not found' ||
+        detail === 'Test video card not found' ||
+        detail === 'Test video file not found'
+          ? 'Не удалось найти видеооткрытку. Проверьте тестовую карточку и файл videos/test.mp4.'
           : 'Не удалось загрузить видеооткрытку. Попробуйте позже.'
       );
     }
@@ -378,8 +409,58 @@ async function loadVideoCard(card) {
   }
 }
 
+async function openTestVideoCard() {
+  if (!checkTelegram()) {
+    return;
+  }
+
+  openCardButton.disabled = true;
+  status.textContent = 'Открываем тестовую видеооткрытку…';
+
+  try {
+    // Получаем информацию о тестовой карточке.
+    const card = await apiRequest('/api/test-card');
+
+    if (!card.available || card.type !== 'video' || !card.media_url) {
+      status.textContent =
+        'Тестовая видеооткрытка пока недоступна. Проверьте активную карточку и файл videos/test.mp4.';
+      return;
+    }
+
+    stopCardPolling();
+
+    approvedView.hidden = true;
+    receivedCardView.hidden = false;
+    receivedWishCard.hidden = true;
+    receivedVideoCard.hidden = false;
+
+    // Используем существующую функцию загрузки видео.
+    await loadVideoCard(card);
+
+    receivedCardView.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    });
+
+  } catch (error) {
+    console.error('Не удалось открыть тестовую видеооткрытку:', error);
+
+    status.textContent =
+      error.message || 'Не удалось открыть тестовую видеооткрытку.';
+
+  } finally {
+    openCardButton.disabled = false;
+  }
+}
+
 async function openReceivedCard() {
-  // В тестовом режиме API не вызывается.
+  // Отдельный административный режим проверки настоящего видео.
+  if (testVideoMode) {
+    await openTestVideoCard();
+    return;
+  }
+
+  // Визуальный предварительный просмотр без обращения к backend.
   if (previewMode === 'wish' || previewMode === 'video') {
     openPreviewCard();
     return;
@@ -476,14 +557,15 @@ document.addEventListener('visibilitychange', () => {
   if (
     document.visibilityState === 'visible' &&
     !approvedView.hidden &&
-    !previewMode
+    !previewMode &&
+    !testVideoMode
   ) {
     checkMyCardAvailability();
   }
 });
 
 window.addEventListener('focus', () => {
-  if (!approvedView.hidden && !previewMode) {
+  if (!approvedView.hidden && !previewMode && !testVideoMode) {
     checkMyCardAvailability();
   }
 });
@@ -845,7 +927,13 @@ function showWish(wish) {
 }
 
 async function loadMyWish() {
-  // Тестовый режим не обращается к backend.
+  // Административный тестовый режим не загружает пожелание участника.
+  if (testVideoMode) {
+    showTestVideoEnvelope();
+    return;
+  }
+
+  // Визуальный предварительный просмотр не обращается к backend.
   if (previewMode === 'wish' || previewMode === 'video') {
     showPreviewEnvelope();
     return;
