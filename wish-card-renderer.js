@@ -11,12 +11,17 @@
 
   const FONT_FAMILY = '"Florisel Script"';
 
+  const ANONYMOUS_SIGNATURE =
+    "От анонимного участника Клуба классической музыки МГУ";
+
   const wishCard = document.getElementById("received-wish-card");
+  const postcardSurface = wishCard?.querySelector(".received-postcard");
   const wishText = document.getElementById("received-wish-text");
   const wishSignature = document.getElementById("received-wish-signature");
   const downloadLink = document.getElementById("download-card");
 
-  if (!wishCard || !wishText || !wishSignature || !downloadLink) {
+  if (!wishCard || !postcardSurface || !wishText ||
+      !wishSignature || !downloadLink) {
     return;
   }
 
@@ -24,6 +29,7 @@
   let renderTimeout = null;
   let renderVersion = 0;
 
+  // Один и тот же текст всегда получает один и тот же фон.
   function getCardIndex(text, signature) {
     const source = `${text}|${signature}`;
     let hash = 2166136261;
@@ -43,6 +49,7 @@
     }
   }
 
+  // Разбиваем текст на строки, чтобы он помещался на открытке.
   function wrapText(context, text, maxWidth) {
     const paragraphs = String(text).split("\n");
     const lines = [];
@@ -121,11 +128,13 @@
     return minFontSize;
   }
 
+  // Рисуем основное пожелание.
   function drawWishText(context, text, width, height) {
     const left = width * 0.14;
     const maxWidth = width * 0.72;
-    const top = height * 0.24;
-    const maxHeight = height * 0.48;
+
+    const top = height * 0.27;
+    const maxHeight = height * 0.39;
 
     const fontSize = getFontSize(
       context,
@@ -155,34 +164,45 @@
 
       y += lineHeight;
     }
+
+    return fontSize;
   }
 
-  function drawSignature(context, signature, width, height) {
+  // Подпись использует тот же размер шрифта, что и пожелание.
+  function drawSignature(context, signature, width, height, fontSize) {
     const left = width * 0.14;
     const maxWidth = width * 0.72;
 
-    let fontSize = Math.min(42, width * 0.06);
-
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillStyle = "#75452f";
+    const top = height * 0.79;
+    const maxHeight = height * 0.17;
 
     context.font = `${fontSize}px ${FONT_FAMILY}`;
+    context.fillStyle = "#75452f";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
 
-    while (
-      fontSize > 20 &&
-      context.measureText(signature).width > maxWidth
-    ) {
-      fontSize -= 1;
-      context.font = `${fontSize}px ${FONT_FAMILY}`;
+    const lines = wrapText(context, signature, maxWidth);
+    const lineHeight = fontSize * 1.45;
+    const totalHeight = lines.length * lineHeight;
+
+    let y = top + lineHeight / 2;
+
+    // Если подпись длинная, уменьшаем только межстрочный
+    // интервал, но не размер шрифта.
+    if (totalHeight > maxHeight) {
+      y = top + (maxHeight - totalHeight) / 2 + lineHeight / 2;
     }
 
-    context.fillText(
-      signature,
-      left + maxWidth / 2,
-      height * 0.86,
-      maxWidth
-    );
+    for (const line of lines) {
+      context.fillText(
+        line,
+        left + maxWidth / 2,
+        y,
+        maxWidth
+      );
+
+      y += lineHeight;
+    }
   }
 
   function canvasToBlob(canvas) {
@@ -202,11 +222,19 @@
       return;
     }
 
+    // Берём именно текст пожелания, отправленный участником.
     const text = wishText.textContent.trim();
-    const signature = wishSignature.textContent.trim();
 
     if (!text) {
       return;
+    }
+
+    // Если подпись не указана, используем согласованную фразу.
+    let signature = wishSignature.textContent.trim();
+
+    if (!signature) {
+      signature = ANONYMOUS_SIGNATURE;
+      wishSignature.textContent = signature;
     }
 
     const version = ++renderVersion;
@@ -215,6 +243,7 @@
     const imagePath = CARD_IMAGES[imageIndex];
 
     try {
+      // Загружаем нужный шрифт.
       if (document.fonts && document.fonts.load) {
         await document.fonts.load(`24px ${FONT_FAMILY}`);
       }
@@ -228,6 +257,7 @@
         return;
       }
 
+      // Создаём изображение в исходном размере фоновой картинки.
       const canvas = document.createElement("canvas");
       canvas.width = image.naturalWidth;
       canvas.height = image.naturalHeight;
@@ -238,6 +268,7 @@
         throw new Error("Не удалось подготовить изображение");
       }
 
+      // Сначала рисуем фон.
       context.drawImage(
         image,
         0,
@@ -254,21 +285,22 @@
         return;
       }
 
-      drawWishText(
+      // Затем пожелание.
+      const fontSize = drawWishText(
         context,
         text,
         canvas.width,
         canvas.height
       );
 
-      if (signature) {
-        drawSignature(
-          context,
-          signature,
-          canvas.width,
-          canvas.height
-        );
-      }
+      // И подпись тем же размером шрифта.
+      drawSignature(
+        context,
+        signature,
+        canvas.width,
+        canvas.height,
+        fontSize
+      );
 
       const blob = await canvasToBlob(canvas);
 
@@ -280,11 +312,14 @@
 
       currentObjectUrl = URL.createObjectURL(blob);
 
-      wishCard.style.setProperty(
+      // Важно: фон задаём непосредственно элементу открытки.
+      postcardSurface.style.setProperty(
         "--wish-card-image",
         `url("${imagePath}")`
       );
 
+      // Скачивание готового изображения.
+      // Само оформление ссылки здесь не меняем.
       downloadLink.href = currentObjectUrl;
       downloadLink.download = "novogodnyaya-otkrytka.png";
       downloadLink.hidden = false;
@@ -303,26 +338,26 @@
     }, 100);
   }
 
-  const textObserver = new MutationObserver(scheduleRender);
+  const observer = new MutationObserver(scheduleRender);
 
-  textObserver.observe(wishText, {
+  observer.observe(wishText, {
     childList: true,
     characterData: true,
     subtree: true
   });
 
-  textObserver.observe(wishSignature, {
+  observer.observe(wishSignature, {
     childList: true,
     characterData: true,
     subtree: true
   });
 
-  textObserver.observe(wishCard, {
+  observer.observe(wishCard, {
     attributes: true,
     attributeFilter: ["hidden"]
   });
 
-  // Не даём старому обработчику скачивания перехватить blob-ссылку.
+  // Не даём старому обработчику перехватить blob-ссылку.
   downloadLink.addEventListener("click", (event) => {
     if (downloadLink.href.startsWith("blob:")) {
       event.stopImmediatePropagation();
