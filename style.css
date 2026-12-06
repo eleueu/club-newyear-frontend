@@ -1,4 +1,3 @@
-
 /* ---------- Шрифты ---------- */
 
 @font-face {
@@ -798,27 +797,48 @@ footer {
   text-align: center;
 }
 
-.received-video-card h2 {
-  margin-bottom: 18px;
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 1.2;
-  text-shadow: 0 0 15px var(--glow);
-}
-
+/* Видео подгоняется под свои пропорции: вертикальное остаётся
+   вертикальным и без чёрных полей по бокам */
 .received-video-card video {
   display: block;
-  width: 100%;
+  width: auto;
+  height: auto;
   max-width: 100%;
-  max-height: 65vh;
+  max-height: 70vh;
   margin: 0 auto;
   background: #000;
   border-radius: 3px;
+  box-shadow: 0 0 20px rgba(244, 196, 145, 0.25);
 }
 
-.download-action {
-  text-decoration: none;
-  line-height: 28px;
+/* Подпись под видео: «Имя Фамилия, Член Клуба классической музыки МГУ» */
+.video-caption {
+  max-width: 300px;
+  margin: 16px auto 0;
+  font-size: 15px;
+  line-height: 1.4;
+  text-wrap: balance;
+  text-shadow: 0 0 15px var(--glow);
+}
+
+/* Скачивание — второстепенное действие: тихая ссылка, а не кнопка */
+.video-download {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 8px 6px;
+  color: rgba(255, 236, 207, 0.6);
+  font-size: 13px;
+  line-height: 1.2;
+  text-decoration: underline;
+  text-decoration-thickness: 0.5px;
+  text-underline-offset: 3px;
+}
+
+.video-download:active { color: var(--paper); }
+
+.video-download:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
 }
 
 .received-card-view > .action {
