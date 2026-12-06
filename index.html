@@ -82,9 +82,9 @@
       </section>
     </div>
 
-    <!-- Экран одобренного пожелания -->
+    <!-- Экран одобренного пожелания и запечатанного конверта -->
     <section id="approved-view" class="approved-view" hidden>
-      <h2>Ждёт отправления</h2>
+      <h2 id="approved-title">Ждёт отправления</h2>
 
       <div class="envelope" aria-hidden="true">
         <div class="envelope-flap"></div>
@@ -102,10 +102,50 @@
         >
       </div>
 
-      <p>
+      <p id="approved-description">
         Письмо запечатано и ждёт своего новогоднего адресата.
         31 декабря Новогодняя почта доставит его!
       </p>
+
+      <button id="open-card-button" class="action" type="button" hidden>
+        Открыть конверт
+      </button>
+    </section>
+
+    <!-- Полученная открытка -->
+    <section id="received-card-view" class="received-card-view" hidden>
+      <div id="received-wish-card" class="postcard-wrap" hidden>
+        <section class="postcard received-postcard">
+          <h2>Новогоднее пожелание</h2>
+          <p id="received-wish-text" class="lines"></p>
+          <div class="divider"></div>
+          <h3>От кого</h3>
+          <p id="received-wish-signature" class="signature-saved"></p>
+        </section>
+      </div>
+
+      <div id="received-video-card" class="received-video-card" hidden>
+        <h2 id="received-video-title">Видеооткрытка</h2>
+        <video
+          id="received-video"
+          controls
+          playsinline
+          preload="metadata"
+        ></video>
+
+        <a
+          id="download-video"
+          class="action download-action"
+          href="#"
+          download="novogodnyaya-otkrytka.mp4"
+        >
+          Скачать видеооткрытку
+        </a>
+      </div>
+
+      <button id="back-to-envelope" class="action" type="button">
+        Вернуться к конверту
+      </button>
     </section>
 
     <p id="form-notice" class="notice" role="status"></p>
