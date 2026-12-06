@@ -1,27 +1,29 @@
 
-/* Оформление обычной новогодней открытки */
+/* Обычная открытка */
 
 .received-postcard {
-  --wish-card-image: none;
+  position: relative !important;
+  display: block !important;
+  box-sizing: border-box !important;
 
-  position: relative;
-  box-sizing: border-box;
-  width: 100%;
+  width: 100% !important;
   aspect-ratio: 1056 / 1490;
-  min-height: 0;
-  padding: 0 !important;
-  overflow: hidden;
+  min-height: 0 !important;
 
-  background: var(--wish-card-image) center / 100% 100% no-repeat !important;
-  background-color: transparent !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+
+  background-image: var(--wish-card-image) !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  background-size: 100% 100% !important;
 
   border: none !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  color: #493725;
 }
 
-/* Убираем декоративные элементы старой открытки */
+/* Убираем старые декоративные элементы */
 
 .received-postcard::before,
 .received-postcard::after {
@@ -29,46 +31,47 @@
   content: none !important;
 }
 
-/* Заголовок открытки не показываем */
+/* Заголовок не показываем */
 
 .received-postcard h2 {
   display: none !important;
 }
 
-/* Текст пожелания */
+/* Пожелание */
 
 .received-postcard #received-wish-text {
-  position: absolute;
-  top: 24%;
-  left: 14%;
-  width: 72%;
-  height: 48%;
+  position: absolute !important;
 
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  top: 27% !important;
+  left: 14% !important;
+  width: 72% !important;
+  height: 39% !important;
 
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 
-  color: #493725;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 0 !important;
+
+  color: #493725 !important;
   font-family: "Florisel Script", cursive !important;
-  font-size: clamp(18px, 5vw, 29px);
-  font-weight: normal;
-  line-height: 1.45;
-  text-align: center;
+  font-size: clamp(18px, 5vw, 29px) !important;
+  font-weight: normal !important;
+  line-height: 1.45 !important;
+  text-align: center !important;
 
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  overflow: hidden;
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere !important;
+  overflow: hidden !important;
 
-  background: none !important;
+  background: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
 
-/* Разделитель не нужен */
+/* Разделитель убираем */
 
 .received-postcard .divider {
   display: none !important;
@@ -77,40 +80,54 @@
 /* Надпись «От кого» */
 
 .received-postcard h3 {
-  position: absolute;
-  top: 77%;
-  left: 14%;
-  width: 72%;
+  position: absolute !important;
 
-  margin: 0;
-  padding: 0;
+  top: 73% !important;
+  left: 14% !important;
+  width: 72% !important;
 
-  color: #75452f;
+  margin: 0 !important;
+  padding: 0 !important;
+
+  color: #75452f !important;
   font-family: "Florisel Script", cursive !important;
-  font-size: clamp(15px, 3.5vw, 21px);
-  font-weight: normal;
-  text-align: center;
+  font-size: clamp(18px, 5vw, 29px) !important;
+  font-weight: normal !important;
+  text-align: center !important;
 }
 
-/* Подпись отправителя */
+/* Подпись — того же размера, что и пожелание */
 
 .received-postcard #received-wish-signature {
-  position: absolute;
-  top: 82%;
-  left: 14%;
-  width: 72%;
+  position: absolute !important;
 
-  margin: 0;
-  padding: 0;
+  top: 79% !important;
+  left: 14% !important;
+  width: 72% !important;
+  height: 17% !important;
 
-  color: #75452f;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 0 !important;
+
+  color: #75452f !important;
   font-family: "Florisel Script", cursive !important;
-  font-size: clamp(20px, 6vw, 36px);
-  line-height: 1.2;
-  text-align: center;
-  overflow-wrap: anywhere;
+  font-size: clamp(18px, 5vw, 29px) !important;
+  font-weight: normal !important;
+  line-height: 1.45 !important;
+  text-align: center !important;
 
-  background: none !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  overflow: hidden !important;
+
+  background: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
+
+/* Стили ссылки скачивания не переопределяем */
