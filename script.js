@@ -18,9 +18,10 @@ const counter = document.getElementById('char-count');
 const sendButton = document.getElementById('send-button');
 
 const wishView = document.getElementById('wish-view');
+const approvedView = document.getElementById('approved-view');
+const rejectedView = document.getElementById('rejected-view');
 const wishFormView = document.getElementById('wish-form-view');
 
-const wishStatus = document.getElementById('wish-status');
 const savedWish = document.getElementById('saved-wish');
 const savedSignature = document.getElementById('saved-signature');
 
@@ -401,13 +402,20 @@ wishInput.addEventListener('input', () => {
 // Прячем всё, что относится к конкретному экрану
 function resetScreen() {
   loading.hidden = true;
+
   wishView.hidden = true;
+  approvedView.hidden = true;
+  rejectedView.hidden = true;
   wishFormView.hidden = true;
+
   wishBadge.hidden = true;
+
   sendButton.hidden = true;
   withdrawButton.hidden = true;
   newButton.hidden = true;
+
   withdrawConfirm.hidden = true;
+
   formNotice.textContent = '';
   status.textContent = '';
 }
@@ -415,44 +423,81 @@ function resetScreen() {
 // Показываем форму
 function showForm(message = '') {
   resetScreen();
+
   wishFormView.hidden = false;
   sendButton.hidden = false;
+
   formNotice.textContent = message;
+
   resizeWishInput();
 }
 
-// Показываем сохранённое пожелание
-function showWish(wish) {
-  currentWish = wish;
-  resetScreen();
+// Показываем пожелание, ожидающее модерации
+function showPendingWish(wish) {
   wishView.hidden = false;
 
   savedWish.textContent = wish.text || '';
 
   savedSignature.textContent = wish.signature ||
     'От анонимного участника Клуба классической музыки МГУ';
-  savedSignature.classList.toggle('is-signed', Boolean(wish.signature));
 
-  const statusNames = {
-    pending: 'Ожидает модерации',
-    approved: 'Одобрено',
-    rejected: 'Отклонено'
-  };
+  savedSignature.classList.toggle(
+    'is-signed',
+    Boolean(wish.signature)
+  );
 
-  wishBadge.textContent = statusNames[wish.status];
-  wishBadge.className = `badge ${wish.status}`;
+  wishBadge.textContent = 'Письмо проходит почтовую сортировку';
+  wishBadge.className = 'badge pending';
   wishBadge.hidden = false;
 
-  if (wish.status === 'rejected') {
-    newButton.hidden = false;
-    formNotice.textContent =
-      'Пожелание не прошло модерацию. Вы можете написать новое.';
-  } else if (wish.can_withdraw) {
+  if (wish.can_withdraw) {
     withdrawButton.hidden = false;
   } else {
     formNotice.textContent =
       'Распределение уже зафиксировано, поэтому отменить его нельзя.';
   }
+}
+
+// Показываем запечатанное письмо после одобрения
+function showApprovedWish(wish) {
+  approvedView.hidden = false;
+
+  if (wish.can_withdraw) {
+    withdrawButton.hidden = false;
+  } else {
+    formNotice.textContent =
+      'Распределение уже зафиксировано, поэтому отменить его нельзя.';
+  }
+}
+
+// Показываем сообщение об отклонении
+function showRejectedWish() {
+  rejectedView.hidden = false;
+  newButton.hidden = false;
+}
+
+// Показываем сохранённое пожелание с учётом статуса
+function showWish(wish) {
+  currentWish = wish;
+
+  resetScreen();
+
+  if (wish.status === 'pending') {
+    showPendingWish(wish);
+    return;
+  }
+
+  if (wish.status === 'approved') {
+    showApprovedWish(wish);
+    return;
+  }
+
+  if (wish.status === 'rejected') {
+    showRejectedWish();
+    return;
+  }
+
+  showForm();
 }
 
 // Загружаем состояние пользователя
@@ -468,20 +513,25 @@ async function loadMyWish() {
     const wish = data.wish;
 
     if (!wish) {
+      currentWish = null;
       showForm();
-    } else if (['pending', 'approved', 'rejected'].includes(wish.status)) {
+    } else if (
+      ['pending', 'approved', 'rejected'].includes(wish.status)
+    ) {
       showWish(wish);
     } else if (wish.status === 'withdrawn') {
-      showForm(
-        'Предыдущее пожелание отозвано. Чтобы получить открытку 31 декабря, отправьте новое.'
-      );
+      currentWish = null;
+      showForm();
     } else {
+      currentWish = null;
       showForm();
     }
 
   } catch (error) {
     console.error(error);
+
     loading.hidden = true;
+
     status.textContent =
       error.message || 'Не удалось загрузить пожелание. Попробуйте позже.';
   }
@@ -529,11 +579,12 @@ sendButton.addEventListener('click', async () => {
 
     await loadMyWish();
 
-    // Показываем поздравление поверх обновлённого экрана
+    // Показываем подтверждение поверх обновлённого экрана
     showSuccessModal();
 
   } catch (error) {
     console.error(error);
+
     status.textContent =
       error.message || 'Не удалось отправить пожелание.';
   } finally {
@@ -563,6 +614,7 @@ newButton.addEventListener('click', async () => {
     showForm();
   } catch (error) {
     console.error(error);
+
     status.textContent =
       error.message || 'Не удалось открыть новую форму. Попробуйте ещё раз.';
   } finally {
@@ -575,7 +627,11 @@ newButton.addEventListener('click', async () => {
 withdrawButton.addEventListener('click', () => {
   withdrawButton.hidden = true;
   withdrawConfirm.hidden = false;
-  withdrawConfirm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  withdrawConfirm.scrollIntoView({
+    behavior: 'smooth',
+    block: 'nearest'
+  });
 });
 
 // Отменяем отзыв
@@ -596,10 +652,19 @@ confirmWithdrawButton.addEventListener('click', async () => {
   try {
     await apiRequest('/api/withdraw', 'POST');
 
-    await loadMyWish();
+    // После успешной отмены сразу показываем форму.
+    // Не показываем отдельное сообщение об отзыве.
+    currentWish = null;
+
+    wishInput.value = '';
+    signatureInput.value = '';
+    counter.textContent = '0';
+
+    showForm();
 
   } catch (error) {
     console.error(error);
+
     status.textContent =
       error.message || 'Не удалось отозвать пожелание.';
   } finally {
