@@ -9,6 +9,8 @@
     "cards/card-4.png"
   ];
 
+  const FONT_FAMILY = '"Florisel Script"';
+
   const wishCard = document.getElementById("received-wish-card");
   const wishText = document.getElementById("received-wish-text");
   const wishSignature = document.getElementById("received-wish-signature");
@@ -22,8 +24,6 @@
   let renderTimeout = null;
   let renderVersion = 0;
 
-  // Выбираем фон на основе текста пожелания и подписи.
-  // Благодаря этому фон не меняется при повторном открытии открытки.
   function getCardIndex(text, signature) {
     const source = `${text}|${signature}`;
     let hash = 2166136261;
@@ -41,27 +41,6 @@
       URL.revokeObjectURL(currentObjectUrl);
       currentObjectUrl = null;
     }
-  }
-
-  function getFontSize(text, maxWidth, maxHeight, context) {
-    let fontSize = 34;
-    const minFontSize = 20;
-
-    while (fontSize > minFontSize) {
-      context.font = `${fontSize}px Literata, Georgia, serif`;
-
-      const lines = wrapText(context, text, maxWidth);
-      const lineHeight = fontSize * 1.55;
-      const totalHeight = lines.length * lineHeight;
-
-      if (totalHeight <= maxHeight) {
-        return fontSize;
-      }
-
-      fontSize -= 1;
-    }
-
-    return minFontSize;
   }
 
   function wrapText(context, text, maxWidth) {
@@ -91,8 +70,6 @@
           line = "";
         }
 
-        // Если одно длинное слово не помещается,
-        // разбиваем его на части.
         if (context.measureText(word).width > maxWidth) {
           let part = "";
 
@@ -124,26 +101,46 @@
     return lines;
   }
 
+  function getFontSize(context, text, maxWidth, maxHeight) {
+    let fontSize = 42;
+    const minFontSize = 22;
+
+    while (fontSize >= minFontSize) {
+      context.font = `${fontSize}px ${FONT_FAMILY}`;
+
+      const lines = wrapText(context, text, maxWidth);
+      const lineHeight = fontSize * 1.45;
+
+      if (lines.length * lineHeight <= maxHeight) {
+        return fontSize;
+      }
+
+      fontSize -= 1;
+    }
+
+    return minFontSize;
+  }
+
   function drawWishText(context, text, width, height) {
     const left = width * 0.14;
     const maxWidth = width * 0.72;
-    const top = height * 0.29;
-    const maxHeight = height * 0.40;
+    const top = height * 0.24;
+    const maxHeight = height * 0.48;
 
     const fontSize = getFontSize(
+      context,
       text,
       maxWidth,
-      maxHeight,
-      context
+      maxHeight
     );
 
-    context.font = `${fontSize}px Literata, Georgia, serif`;
+    context.font = `${fontSize}px ${FONT_FAMILY}`;
     context.fillStyle = "#493725";
     context.textAlign = "center";
     context.textBaseline = "middle";
 
     const lines = wrapText(context, text, maxWidth);
-    const lineHeight = fontSize * 1.55;
+    const lineHeight = fontSize * 1.45;
     const totalHeight = lines.length * lineHeight;
 
     let y = top + (maxHeight - totalHeight) / 2 + lineHeight / 2;
@@ -164,20 +161,20 @@
     const left = width * 0.14;
     const maxWidth = width * 0.72;
 
-    context.fillStyle = "#75452f";
+    let fontSize = Math.min(42, width * 0.06);
+
     context.textAlign = "center";
     context.textBaseline = "middle";
+    context.fillStyle = "#75452f";
 
-    let fontSize = Math.min(64, width * 0.06);
-
-    context.font = `${fontSize}px "Great Vibes", cursive`;
+    context.font = `${fontSize}px ${FONT_FAMILY}`;
 
     while (
-      fontSize > 30 &&
+      fontSize > 20 &&
       context.measureText(signature).width > maxWidth
     ) {
       fontSize -= 1;
-      context.font = `${fontSize}px "Great Vibes", cursive`;
+      context.font = `${fontSize}px ${FONT_FAMILY}`;
     }
 
     context.fillText(
@@ -217,10 +214,14 @@
     const imageIndex = getCardIndex(text, signature);
     const imagePath = CARD_IMAGES[imageIndex];
 
-    const image = new Image();
-    image.src = imagePath;
-
     try {
+      if (document.fonts && document.fonts.load) {
+        await document.fonts.load(`24px ${FONT_FAMILY}`);
+      }
+
+      const image = new Image();
+      image.src = imagePath;
+
       await image.decode();
 
       if (version !== renderVersion || wishCard.hidden) {
@@ -245,7 +246,6 @@
         canvas.height
       );
 
-      // Шрифты должны быть загружены до нанесения текста.
       if (document.fonts && document.fonts.ready) {
         await document.fonts.ready;
       }
@@ -280,16 +280,15 @@
 
       currentObjectUrl = URL.createObjectURL(blob);
 
-      // Показываем тот же фон в интерфейсе.
       wishCard.style.setProperty(
         "--wish-card-image",
         `url("${imagePath}")`
       );
 
-      // Ссылка скачивает уже готовую открытку с текстом.
       downloadLink.href = currentObjectUrl;
       downloadLink.download = "novogodnyaya-otkrytka.png";
       downloadLink.hidden = false;
+
     } catch (error) {
       console.error("Ошибка создания открытки:", error);
       downloadLink.hidden = true;
@@ -304,7 +303,6 @@
     }, 100);
   }
 
-  // Следим за изменением текста и подписи.
   const textObserver = new MutationObserver(scheduleRender);
 
   textObserver.observe(wishText, {
@@ -319,26 +317,22 @@
     subtree: true
   });
 
-  // При повторном показе той же открытки создаём ссылку заново.
   textObserver.observe(wishCard, {
     attributes: true,
     attributeFilter: ["hidden"]
   });
 
-  // Старый обработчик скачивания в script.js не должен
-  // перехватывать blob-ссылку на готовую PNG-открытку.
+  // Не даём старому обработчику скачивания перехватить blob-ссылку.
   downloadLink.addEventListener("click", (event) => {
     if (downloadLink.href.startsWith("blob:")) {
       event.stopImmediatePropagation();
     }
   }, true);
 
-  // Освобождаем память при закрытии страницы.
   window.addEventListener("pagehide", () => {
     clearTimeout(renderTimeout);
     releaseCurrentImage();
   });
 
-  // Если открытка уже показана к моменту загрузки этого файла.
   scheduleRender();
 })();
