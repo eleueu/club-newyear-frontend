@@ -375,15 +375,15 @@ textarea.lines {
 /* ---------- Экран одобренного письма ---------- */
 
 .approved-view {
-  margin-top: 24px;
-  padding: 24px 0 20px;
+  margin-top: 5px;
+  padding: 10px 0 20px;
   color: var(--paper);
   text-align: center;
   text-shadow: 0 0 15px var(--glow);
 }
 
 .approved-view h2 {
-  margin-bottom: 24px;
+  margin-bottom: 15px;
   font-size: 20px;
   font-weight: 500;
   line-height: 1.2;
@@ -396,107 +396,91 @@ textarea.lines {
   width: 100%;
   max-width: 310px;
   aspect-ratio: 1.52 / 1;
-  margin: 0 auto 25px;
-  overflow: hidden;
+  margin: 0 auto 23px;
   isolation: isolate;
-  border: 1px solid rgba(123, 41, 45, 0.65);
-  border-radius: 3px;
-  background:
-    radial-gradient(ellipse at 18% 18%, rgba(255, 255, 255, 0.55), transparent 48%),
-    linear-gradient(145deg, #fff1d9 0%, #f5dfc1 58%, #eed4b3 100%);
-  box-shadow:
-    0 0 0 4px rgba(255, 236, 207, 0.12),
-    0 8px 24px rgba(0, 0, 0, 0.25),
-    0 0 18px rgba(244, 196, 145, 0.25);
-  text-shadow: none;
+  overflow: visible;
+
+  /* Бумажная фактура вместо градиента */
+  background-color: #f8e6ca;
+  background-image: url('./assets/paper-texture.png');
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+
+  /* Небольшой естественный наклон */
+  transform: rotate(-2deg);
+
+  /* Только мягкая тень, без рамки и обводки */
+  box-shadow: 0 9px 22px rgba(0, 0, 0, 0.2);
 }
 
-/* Лёгкая бумажная фактура */
+/* Верхний клапан конверта */
 
-.envelope::before {
-  content: '';
+.envelope-flap {
   position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-  opacity: 0.22;
-  background:
-    repeating-linear-gradient(
-      0deg,
-      transparent 0,
-      rgba(123, 41, 45, 0.06) 1px,
-      transparent 2px,
-      transparent 5px
-    );
-}
-
-/* Нижняя часть конверта */
-
-.envelope-back {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background:
-    linear-gradient(
-      145deg,
-      transparent 49.7%,
-      rgba(123, 41, 45, 0.32) 50%,
-      transparent 50.5%
-    ),
-    linear-gradient(
-      215deg,
-      transparent 49.7%,
-      rgba(123, 41, 45, 0.32) 50%,
-      transparent 50.5%
-    );
-}
-
-/* Линии адреса */
-
-.envelope-address {
-  position: absolute;
-  left: 9%;
-  bottom: 23%;
+  inset: 0 0 auto;
   z-index: 2;
-  display: flex;
-  width: 43%;
-  flex-direction: column;
-  gap: 8px;
-  transform: rotate(-1deg);
+  height: 59%;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background-color: #f8e6ca;
+  background-image: url('./assets/paper-texture.png');
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  filter: brightness(0.97);
 }
 
-.address-line {
+/* Сургучная печать с музыкальным ключом */
+
+.envelope-seal {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  width: 82px;
+  height: 82px;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.24));
+}
+
+.envelope-seal img {
   display: block;
-  height: 1px;
-  background: rgba(123, 41, 45, 0.43);
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
-.address-line-long { width: 100%; }
-.address-line-short { width: 62%; }
-.address-line-medium { width: 78%; }
-
-/* Главный почтовый штамп */
+/* Круглый почтовый штамп.
+   Самый верхний слой: не перекрывается клапаном или печатью. */
 
 .envelope-postmark {
   position: absolute;
-  top: 12%;
-  right: 7%;
-  z-index: 3;
+  top: -9%;
+  right: 5%;
+  z-index: 10;
+
   display: flex;
-  width: 112px;
-  height: 112px;
+  width: 132px;
+  height: 132px;
+  padding: 17px 12px 12px;
+
   flex-direction: column;
   align-items: center;
   justify-content: center;
+
   border: 2px solid rgba(123, 41, 45, 0.82);
   border-radius: 50%;
-  outline: 1px solid rgba(123, 41, 45, 0.6);
+  outline: 1px solid rgba(123, 41, 45, 0.65);
   outline-offset: -6px;
+
   color: var(--stamp);
   font-family: var(--font-typewriter);
-  line-height: 1.25;
-  transform: rotate(9deg);
-  opacity: 0.9;
+  text-align: center;
+  line-height: 1.2;
+
+  background: rgba(255, 236, 207, 0.12);
+  transform: rotate(8deg);
+  opacity: 0.94;
 }
 
 .envelope-postmark::before,
@@ -509,120 +493,73 @@ textarea.lines {
   background: rgba(123, 41, 45, 0.7);
 }
 
-.envelope-postmark::before { top: 26%; }
-.envelope-postmark::after { bottom: 25%; }
+.envelope-postmark::before {
+  top: 25%;
+}
+
+.envelope-postmark::after {
+  bottom: 23%;
+}
+
+/* Название Клуба */
+
+.postmark-club {
+  display: block;
+  max-width: 100%;
+  margin-bottom: 5px;
+  font-size: 7px;
+  line-height: 1.25;
+  letter-spacing: 0.015em;
+}
+
+/* Название почты */
 
 .postmark-title {
+  display: block;
   font-size: 8px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 
 .postmark-main {
+  display: block;
   margin: 3px 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: bold;
   letter-spacing: 0.04em;
 }
 
 .postmark-date {
+  display: block;
   font-size: 9px;
   letter-spacing: 0.04em;
 }
 
-/* Полосы почтового гашения */
+/* Полосы гашения почтового штампа */
 
 .envelope-cancellation {
   position: absolute;
-  top: 29%;
-  right: -3%;
-  z-index: 2;
+  top: 17%;
+  right: -7%;
+  z-index: 9;
+
   display: flex;
-  width: 70px;
+  width: 72px;
   flex-direction: column;
-  gap: 6px;
-  transform: rotate(9deg);
-  opacity: 0.65;
+  gap: 7px;
+
+  transform: rotate(8deg);
+  opacity: 0.7;
+  pointer-events: none;
 }
 
 .envelope-cancellation span {
   display: block;
+  width: 100%;
   height: 1px;
   background: var(--stamp);
 }
 
-/* Верхний клапан */
-
-.envelope-flap {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 4;
-  height: 59%;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  background:
-    linear-gradient(
-      160deg,
-      #f9e8cf 0%,
-      #f2ddbf 70%,
-      #e8cba9 100%
-    );
-  filter: drop-shadow(0 1px 1px rgba(123, 41, 45, 0.35));
-}
-
-.envelope-flap::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(0 0, 100% 0, 50% 98%);
-  border-top: 1px solid rgba(123, 41, 45, 0.45);
-}
-
-/* Печать на клапане */
-
-.envelope-seal {
-  position: absolute;
-  top: 40%;
-  left: 50%;
-  z-index: 6;
-  display: flex;
-  width: 35px;
-  height: 35px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgba(255, 236, 207, 0.75);
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 35% 30%, #a34a46, #79272e 72%);
-  color: #f8e6cc;
-  font-family: var(--font-typewriter);
-  font-size: 15px;
-  box-shadow:
-    0 2px 5px rgba(0, 0, 0, 0.2),
-    inset 0 0 0 2px rgba(255, 236, 207, 0.18);
-  transform: translate(-50%, -50%);
-}
-
-/* Нижняя почтовая отметка */
-
-.envelope-bottom-mark {
-  position: absolute;
-  right: 7%;
-  bottom: 7%;
-  z-index: 7;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
-  color: rgba(123, 41, 45, 0.8);
-  font-family: var(--font-typewriter);
-  font-size: 7px;
-  letter-spacing: 0.08em;
-  transform: rotate(-1deg);
-}
-
-.envelope-bottom-mark span:first-child {
-  font-size: 9px;
-  letter-spacing: 0.16em;
-}
+/* Текст под конвертом */
 
 .approved-view > p {
   max-width: 300px;
@@ -907,8 +844,13 @@ footer {
 
 @media (max-width: 350px) {
   .envelope-postmark {
-    width: 96px;
-    height: 96px;
+    width: 116px;
+    height: 116px;
+    right: 3%;
+  }
+
+  .postmark-club {
+    font-size: 6px;
   }
 
   .postmark-title {
@@ -916,18 +858,19 @@ footer {
   }
 
   .postmark-main {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .postmark-date {
     font-size: 8px;
   }
 
-  .envelope-cancellation {
-    width: 56px;
+  .envelope-seal {
+    width: 70px;
+    height: 70px;
   }
 
-  .envelope-bottom-mark {
-    font-size: 6px;
+  .envelope-cancellation {
+    width: 56px;
   }
 }
