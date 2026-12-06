@@ -3,7 +3,9 @@ const tg = window.Telegram?.WebApp;
 
 const API_URL = 'https://club-newyear-backend-production.up.railway.app';
 
-// Музыкальные композиции
+// Тестовый режим: ?preview=wish или ?preview=video
+const previewMode = new URLSearchParams(window.location.search).get('preview');
+
 const musicTracks = [
   'music/record_1.mp3',
   'music/record_2.mp3',
@@ -149,6 +151,98 @@ async function apiRequest(path, method = 'GET', body = null) {
 
 
 // -------------------------
+// ТЕСТОВЫЙ РЕЖИМ
+// -------------------------
+
+function showPreviewEnvelope() {
+  resetScreen();
+
+  postcardWrap.hidden = true;
+  approvedView.hidden = false;
+
+  approvedTitle.textContent = 'Вам пришло письмо!';
+  approvedDescription.textContent =
+    'Это тестовый режим. Письмо уже ждёт Вас внутри конверта.';
+
+  openCardButton.hidden = false;
+  withdrawButton.hidden = true;
+
+  const previewLabel = document.createElement('p');
+  previewLabel.textContent = 'ТЕСТОВЫЙ РЕЖИМ';
+  previewLabel.style.marginTop = '12px';
+  previewLabel.style.fontSize = '11px';
+  previewLabel.style.opacity = '0.7';
+  previewLabel.style.letterSpacing = '0.12em';
+
+  approvedView.appendChild(previewLabel);
+}
+
+function showPreviewWish() {
+  releaseVideoUrl();
+
+  receivedVideo.hidden = false;
+  downloadVideo.hidden = false;
+
+  receivedWishText.textContent =
+    'Пусть в новом году будет больше музыки, вдохновения, радостных встреч и маленьких чудес. Желаю исполнения самых светлых желаний!';
+
+  receivedWishSignature.textContent = 'С теплом, Ваш друг';
+
+  receivedWishSignature.classList.add('is-signed');
+
+  receivedWishCard.hidden = false;
+  receivedVideoCard.hidden = true;
+}
+
+function showPreviewVideo() {
+  releaseVideoUrl();
+
+  receivedWishCard.hidden = true;
+  receivedVideoCard.hidden = false;
+
+  receivedVideoTitle.textContent = 'Видеооткрытка';
+
+  receivedVideo.hidden = true;
+  downloadVideo.hidden = true;
+
+  let note = document.getElementById('preview-video-note');
+
+  if (!note) {
+    note = document.createElement('p');
+    note.id = 'preview-video-note';
+    note.textContent =
+      'Это предварительный просмотр экрана видеооткрытки. Для проверки воспроизведения понадобится тестовый видеофайл.';
+    note.style.margin = '24px 0';
+    note.style.padding = '24px 12px';
+    note.style.border = '1px solid rgba(255,255,255,0.5)';
+    note.style.borderRadius = '4px';
+    note.style.fontSize = '14px';
+    note.style.lineHeight = '1.5';
+
+    receivedVideoCard.insertBefore(note, receivedVideo);
+  }
+
+  note.hidden = false;
+}
+
+function openPreviewCard() {
+  approvedView.hidden = true;
+  receivedCardView.hidden = false;
+
+  if (previewMode === 'video') {
+    showPreviewVideo();
+  } else {
+    showPreviewWish();
+  }
+
+  receivedCardView.scrollIntoView({
+    behavior: 'smooth',
+    block: 'start'
+  });
+}
+
+
+// -------------------------
 // Получение и открытие открытки
 // -------------------------
 
@@ -162,7 +256,6 @@ function stopCardPolling() {
 function startCardPolling() {
   stopCardPolling();
 
-  // Проверяем сразу, затем повторяем проверку каждые 15 секунд.
   checkMyCardAvailability();
 
   cardPollingTimer = setInterval(() => {
@@ -224,6 +317,12 @@ async function loadVideoCard(card) {
   receivedVideoCard.hidden = false;
   receivedWishCard.hidden = true;
 
+  receivedVideo.hidden = false;
+  downloadVideo.hidden = false;
+
+  const previewNote = document.getElementById('preview-video-note');
+  if (previewNote) previewNote.hidden = true;
+
   receivedVideoTitle.textContent = card.title || 'Видеооткрытка';
 
   status.textContent = 'Загружаем видеооткрытку…';
@@ -281,6 +380,12 @@ async function loadVideoCard(card) {
 }
 
 async function openReceivedCard() {
+  // В тестовом режиме API не вызывается.
+  if (previewMode === 'wish' || previewMode === 'video') {
+    openPreviewCard();
+    return;
+  }
+
   if (!checkTelegram()) {
     return;
   }
@@ -289,8 +394,6 @@ async function openReceivedCard() {
   status.textContent = 'Открываем письмо…';
 
   try {
-    // Запрашиваем открытку повторно: это позволяет открывать её
-    // при каждом новом посещении Mini App.
     const card = await apiRequest('/api/my-card');
 
     if (!card.available) {
@@ -311,6 +414,9 @@ async function openReceivedCard() {
 
     if (card.type === 'wish') {
       releaseVideoUrl();
+
+      receivedVideo.hidden = false;
+      downloadVideo.hidden = false;
 
       receivedWishText.textContent = card.wish?.text || '';
 
@@ -348,6 +454,12 @@ async function openReceivedCard() {
 function returnToEnvelope() {
   releaseVideoUrl();
 
+  receivedVideo.hidden = false;
+  downloadVideo.hidden = false;
+
+  const previewNote = document.getElementById('preview-video-note');
+  if (previewNote) previewNote.hidden = true;
+
   receivedCardView.hidden = true;
   approvedView.hidden = false;
 
@@ -365,14 +477,15 @@ backToEnvelopeButton.addEventListener('click', returnToEnvelope);
 document.addEventListener('visibilitychange', () => {
   if (
     document.visibilityState === 'visible' &&
-    !approvedView.hidden
+    !approvedView.hidden &&
+    !previewMode
   ) {
     checkMyCardAvailability();
   }
 });
 
 window.addEventListener('focus', () => {
-  if (!approvedView.hidden) {
+  if (!approvedView.hidden && !previewMode) {
     checkMyCardAvailability();
   }
 });
@@ -665,6 +778,9 @@ function resetScreen() {
   approvedTitle.textContent = 'Ждёт отправления';
   approvedDescription.textContent =
     'Письмо запечатано и ждёт своего новогоднего адресата. 31 декабря Новогодняя почта доставит его!';
+
+  const previewLabel = approvedView.querySelector('.preview-mode-label');
+  if (previewLabel) previewLabel.remove();
 }
 
 function showForm(message = '') {
@@ -694,8 +810,6 @@ function showWish(wish) {
         'Распределение уже зафиксировано, поэтому отменить его нельзя.';
     }
 
-    // Проверяем, не была ли открытка уже доставлена.
-    // Если нет, продолжаем проверять до успешной отправки уведомления.
     startCardPolling();
 
     return;
@@ -733,6 +847,12 @@ function showWish(wish) {
 }
 
 async function loadMyWish() {
+  // Тестовый режим не обращается к backend.
+  if (previewMode === 'wish' || previewMode === 'video') {
+    showPreviewEnvelope();
+    return;
+  }
+
   if (!tg || !tg.initData) {
     showForm();
     checkTelegram();
