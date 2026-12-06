@@ -122,3 +122,55 @@
   overflow-wrap: anywhere !important;
   overflow: hidden !important;
 }
+
+
+/* ---------- Панель тестирования открыток ---------- */
+
+.wish-preview-controls {
+  margin: 0 0 18px;
+  padding: 14px;
+  color: var(--paper, #ffeccf);
+  text-align: center;
+  font-family: var(--font-text, Georgia, serif);
+}
+
+.wish-preview-heading {
+  margin: 0 0 14px;
+  font-size: 16px;
+}
+
+.wish-preview-label {
+  margin: 12px 0 8px;
+  font-size: 13px;
+}
+
+.wish-preview-backgrounds,
+.wish-preview-presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+}
+
+.wish-preview-controls button {
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 236, 207, 0.55);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--paper, #ffeccf);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.wish-preview-controls button.selected {
+  background: var(--paper, #ffeccf);
+  color: var(--navy, #000433);
+}
+
+.wish-preview-counter {
+  margin: 12px 0 0;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
