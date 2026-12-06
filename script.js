@@ -18,9 +18,9 @@ const counter = document.getElementById('char-count');
 const sendButton = document.getElementById('send-button');
 
 const wishView = document.getElementById('wish-view');
-const approvedView = document.getElementById('approved-view');
-const rejectedView = document.getElementById('rejected-view');
 const wishFormView = document.getElementById('wish-form-view');
+const approvedView = document.getElementById('approved-view');
+const postcardWrap = document.getElementById('postcard-wrap');
 
 const savedWish = document.getElementById('saved-wish');
 const savedSignature = document.getElementById('saved-signature');
@@ -29,6 +29,7 @@ const withdrawButton = document.getElementById('withdraw-button');
 const withdrawConfirm = document.getElementById('withdraw-confirm');
 const confirmWithdrawButton = document.getElementById('confirm-withdraw-button');
 const cancelWithdrawButton = document.getElementById('cancel-withdraw-button');
+
 const newButton = document.getElementById('new-button');
 const wishBadge = document.getElementById('wish-badge');
 const loading = document.getElementById('loading');
@@ -43,6 +44,8 @@ const audio = document.getElementById('background-audio');
 const successModal = document.getElementById('success-modal');
 const successClose = document.getElementById('success-close');
 
+const rejectedModal = document.getElementById('rejected-modal');
+
 let currentTrack = null;
 let musicEnabled = false;
 let currentWish = null;
@@ -52,7 +55,6 @@ if (tg) {
   tg.ready();
   tg.expand();
 
-  // Красим шапку Telegram в цвет приложения
   try {
     tg.setHeaderColor('#000433');
     tg.setBackgroundColor('#000433');
@@ -132,7 +134,6 @@ audio.preload = 'auto';
 let musicMessageTimer = null;
 let triedTracks = new Set();
 
-// Обновляем состояние кнопки
 function updateMusicButton() {
   const label = musicEnabled ? 'Выключить музыку' : 'Включить музыку';
 
@@ -141,7 +142,6 @@ function updateMusicButton() {
   musicToggle.classList.toggle('is-playing', musicEnabled);
 }
 
-// Сообщения о музыке показываем рядом с кнопкой
 function showMusicMessage(message) {
   clearTimeout(musicMessageTimer);
   musicMessage.textContent = message;
@@ -151,8 +151,6 @@ function showMusicMessage(message) {
   }, 4000);
 }
 
-// Выбираем случайную композицию,
-// не повторяя предыдущую, если доступно больше одной
 function chooseRandomTrack() {
   if (musicTracks.length === 0) {
     return null;
@@ -167,7 +165,6 @@ function chooseRandomTrack() {
   ];
 }
 
-// Загружаем выбранный файл, не включая звук
 function prepareTrack(track) {
   if (!track) {
     return;
@@ -178,7 +175,6 @@ function prepareTrack(track) {
   audio.load();
 }
 
-// Заранее готовим первую композицию при открытии приложения
 function preloadFirstTrack() {
   const firstTrack = chooseRandomTrack();
 
@@ -189,9 +185,6 @@ function preloadFirstTrack() {
   prepareTrack(firstTrack);
 }
 
-// Запускаем текущую композицию.
-// Если она уже была на паузе, воспроизведение продолжится
-// с сохранённой позиции.
 async function resumeCurrentTrack() {
   if (!musicEnabled || !currentTrack) {
     return;
@@ -201,17 +194,12 @@ async function resumeCurrentTrack() {
     await audio.play();
     musicMessage.textContent = '';
   } catch (error) {
-    // Если воспроизведение прервано выключением звука,
-    // не считаем это ошибкой и не переключаем композицию.
     if (error.name === 'AbortError' || !musicEnabled) {
       return;
     }
 
     console.warn('Не удалось запустить музыку:', error);
 
-    // Не выбираем другой трек из-за временной ошибки play().
-    // Если файл действительно не загрузился, сработает
-    // отдельный обработчик audio error.
     showMusicMessage(
       'Не удалось запустить музыку. Попробуйте ещё раз.'
     );
@@ -222,7 +210,6 @@ async function resumeCurrentTrack() {
   }
 }
 
-// Запускаем следующую случайную композицию
 async function playNextTrack() {
   if (!musicEnabled || musicTracks.length === 0) {
     return;
@@ -234,7 +221,6 @@ async function playNextTrack() {
 
   let nextTrack = null;
 
-  // Ищем ещё не проверенную композицию
   const availableTracks = musicTracks.filter(
     track => track !== currentTrack && !triedTracks.has(track)
   );
@@ -244,7 +230,6 @@ async function playNextTrack() {
       Math.floor(Math.random() * availableTracks.length)
     ];
   } else {
-    // Если других композиций нет, начинаем новый круг
     triedTracks.clear();
     nextTrack = chooseRandomTrack();
   }
@@ -259,11 +244,8 @@ async function playNextTrack() {
   await resumeCurrentTrack();
 }
 
-// Включение и выключение музыки
 musicToggle.addEventListener('click', () => {
   if (musicEnabled) {
-    // Выключаем звук, сохраняя позицию композиции.
-    // Не меняем audio.src и не вызываем audio.load().
     musicEnabled = false;
     audio.pause();
 
@@ -280,25 +262,19 @@ musicToggle.addEventListener('click', () => {
   musicEnabled = true;
   updateMusicButton();
 
-  // Если композиция ещё не выбрана, выбираем её.
-  // При обычном повторном включении этот блок не срабатывает.
   if (!currentTrack || !audio.src) {
     prepareTrack(chooseRandomTrack());
   }
 
-  // Продолжаем текущую композицию с места паузы.
   resumeCurrentTrack();
 });
 
-// Когда композиция заканчивается, запускаем следующую
 audio.addEventListener('ended', () => {
   if (musicEnabled) {
     playNextTrack();
   }
 });
 
-// Если файл не удалось загрузить,
-// пробуем другую композицию
 audio.addEventListener('error', () => {
   if (!currentTrack) {
     return;
@@ -316,7 +292,6 @@ audio.addEventListener('error', () => {
     return;
   }
 
-  // Если звук выключен, заранее готовим другой файл
   const availableTracks = musicTracks.filter(
     track => track !== currentTrack
   );
@@ -332,27 +307,23 @@ audio.addEventListener('error', () => {
   }
 });
 
-// При открытии приложения музыка выключена.
-// Первую композицию начинаем загружать заранее.
 updateMusicButton();
 preloadFirstTrack();
 
 
 // -------------------------
-// Модал успешной отправки
+// Модальные окна
 // -------------------------
 
 function showSuccessModal() {
   successModal.hidden = false;
 
-  // Тактильный отклик, если доступен
   try {
     tg?.HapticFeedback?.notificationOccurred('success');
   } catch (error) {
     console.warn(error);
   }
 
-  // Фокус на кнопке для доступности и клавиатуры
   successClose.focus();
 }
 
@@ -360,19 +331,38 @@ function hideSuccessModal() {
   successModal.hidden = true;
 }
 
+function showRejectedModal() {
+  rejectedModal.hidden = false;
+  newButton.focus();
+}
+
+function hideRejectedModal() {
+  rejectedModal.hidden = true;
+}
+
 successClose.addEventListener('click', hideSuccessModal);
 
-// Клик по затемнённому фону закрывает окно
 successModal.addEventListener('click', (event) => {
   if (event.target === successModal) {
     hideSuccessModal();
   }
 });
 
-// Esc закрывает окно
+rejectedModal.addEventListener('click', (event) => {
+  if (event.target === rejectedModal) {
+    hideRejectedModal();
+  }
+});
+
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !successModal.hidden) {
-    hideSuccessModal();
+  if (event.key === 'Escape') {
+    if (!successModal.hidden) {
+      hideSuccessModal();
+    }
+
+    if (!rejectedModal.hidden) {
+      hideRejectedModal();
+    }
   }
 });
 
@@ -381,7 +371,6 @@ document.addEventListener('keydown', (event) => {
 // Пожелания
 // -------------------------
 
-// Поле растёт вместе с текстом, чтобы линейки не прокручивались
 function resizeWishInput() {
   const style = getComputedStyle(wishInput);
   const row = parseFloat(style.lineHeight);
@@ -393,37 +382,32 @@ function resizeWishInput() {
   wishInput.style.height = `${Math.max(7, rows) * row + padding}px`;
 }
 
-// Обновление счётчика символов
 wishInput.addEventListener('input', () => {
   counter.textContent = wishInput.value.length;
   resizeWishInput();
 });
 
-// Прячем всё, что относится к конкретному экрану
 function resetScreen() {
   loading.hidden = true;
-
   wishView.hidden = true;
-  approvedView.hidden = true;
-  rejectedView.hidden = true;
   wishFormView.hidden = true;
+  approvedView.hidden = true;
+  postcardWrap.hidden = false;
 
   wishBadge.hidden = true;
-
   sendButton.hidden = true;
   withdrawButton.hidden = true;
-  newButton.hidden = true;
-
+  newButton.disabled = false;
   withdrawConfirm.hidden = true;
 
   formNotice.textContent = '';
   status.textContent = '';
 }
 
-// Показываем форму
 function showForm(message = '') {
   resetScreen();
 
+  postcardWrap.hidden = false;
   wishFormView.hidden = false;
   sendButton.hidden = false;
 
@@ -432,8 +416,25 @@ function showForm(message = '') {
   resizeWishInput();
 }
 
-// Показываем пожелание, ожидающее модерации
-function showPendingWish(wish) {
+function showWish(wish) {
+  currentWish = wish;
+  resetScreen();
+
+  if (wish.status === 'approved') {
+    postcardWrap.hidden = true;
+    approvedView.hidden = false;
+
+    if (wish.can_withdraw) {
+      withdrawButton.hidden = false;
+    } else {
+      formNotice.textContent =
+        'Распределение уже зафиксировано, поэтому отменить его нельзя.';
+    }
+
+    return;
+  }
+
+  postcardWrap.hidden = false;
   wishView.hidden = false;
 
   savedWish.textContent = wish.text || '';
@@ -446,61 +447,26 @@ function showPendingWish(wish) {
     Boolean(wish.signature)
   );
 
-  wishBadge.textContent = 'Письмо проходит почтовую сортировку';
-  wishBadge.className = 'badge pending';
-  wishBadge.hidden = false;
-
-  if (wish.can_withdraw) {
-    withdrawButton.hidden = false;
-  } else {
-    formNotice.textContent =
-      'Распределение уже зафиксировано, поэтому отменить его нельзя.';
-  }
-}
-
-// Показываем запечатанное письмо после одобрения
-function showApprovedWish(wish) {
-  approvedView.hidden = false;
-
-  if (wish.can_withdraw) {
-    withdrawButton.hidden = false;
-  } else {
-    formNotice.textContent =
-      'Распределение уже зафиксировано, поэтому отменить его нельзя.';
-  }
-}
-
-// Показываем сообщение об отклонении
-function showRejectedWish() {
-  rejectedView.hidden = false;
-  newButton.hidden = false;
-}
-
-// Показываем сохранённое пожелание с учётом статуса
-function showWish(wish) {
-  currentWish = wish;
-
-  resetScreen();
-
   if (wish.status === 'pending') {
-    showPendingWish(wish);
-    return;
-  }
+    wishBadge.textContent = 'Письмо проходит почтовую сортировку';
+    wishBadge.className = 'badge pending';
+    wishBadge.hidden = false;
 
-  if (wish.status === 'approved') {
-    showApprovedWish(wish);
-    return;
+    if (wish.can_withdraw) {
+      withdrawButton.hidden = false;
+    } else {
+      formNotice.textContent =
+        'Распределение уже зафиксировано, поэтому отменить его нельзя.';
+    }
   }
 
   if (wish.status === 'rejected') {
-    showRejectedWish();
-    return;
+    // Бумага с пожеланием остаётся видимой.
+    // Уведомление об отклонении открывается отдельно.
+    wishBadge.hidden = true;
   }
-
-  showForm();
 }
 
-// Загружаем состояние пользователя
 async function loadMyWish() {
   if (!tg || !tg.initData) {
     showForm();
@@ -513,32 +479,32 @@ async function loadMyWish() {
     const wish = data.wish;
 
     if (!wish) {
-      currentWish = null;
       showForm();
-    } else if (
-      ['pending', 'approved', 'rejected'].includes(wish.status)
-    ) {
+    } else if (['pending', 'approved', 'rejected'].includes(wish.status)) {
       showWish(wish);
+
+      if (wish.status === 'rejected') {
+        showRejectedModal();
+      }
     } else if (wish.status === 'withdrawn') {
-      currentWish = null;
       showForm();
     } else {
-      currentWish = null;
       showForm();
     }
 
   } catch (error) {
     console.error(error);
-
     loading.hidden = true;
-
     status.textContent =
       error.message || 'Не удалось загрузить пожелание. Попробуйте позже.';
   }
 }
 
 
+// -------------------------
 // Отправка нового пожелания
+// -------------------------
+
 sendButton.addEventListener('click', async () => {
   const text = wishInput.value.trim();
   const signature = signatureInput.value.trim();
@@ -579,12 +545,10 @@ sendButton.addEventListener('click', async () => {
 
     await loadMyWish();
 
-    // Показываем подтверждение поверх обновлённого экрана
     showSuccessModal();
 
   } catch (error) {
     console.error(error);
-
     status.textContent =
       error.message || 'Не удалось отправить пожелание.';
   } finally {
@@ -593,28 +557,31 @@ sendButton.addEventListener('click', async () => {
 });
 
 
-// Новое пожелание после отклонённого.
-// Сначала сохраняем выбор на сервере, чтобы старое пожелание
-// не появлялось снова после закрытия и повторного открытия почты.
+// -------------------------
+// Новое пожелание после отклонения
+// -------------------------
+
 newButton.addEventListener('click', async () => {
   if (!checkTelegram()) {
     return;
   }
 
   newButton.disabled = true;
-  status.textContent = 'Открываем новую форму…';
+  status.textContent = 'Загружаем почту…';
 
   try {
     await apiRequest('/api/replacement-started', 'POST');
+
+    hideRejectedModal();
 
     wishInput.value = '';
     signatureInput.value = '';
     counter.textContent = '0';
 
     showForm();
+
   } catch (error) {
     console.error(error);
-
     status.textContent =
       error.message || 'Не удалось открыть новую форму. Попробуйте ещё раз.';
   } finally {
@@ -623,24 +590,24 @@ newButton.addEventListener('click', async () => {
 });
 
 
-// Показываем подтверждение отзыва
+// -------------------------
+// Отмена отправки
+// -------------------------
+
 withdrawButton.addEventListener('click', () => {
   withdrawButton.hidden = true;
   withdrawConfirm.hidden = false;
-
   withdrawConfirm.scrollIntoView({
     behavior: 'smooth',
     block: 'nearest'
   });
 });
 
-// Отменяем отзыв
 cancelWithdrawButton.addEventListener('click', () => {
   withdrawConfirm.hidden = true;
   withdrawButton.hidden = false;
 });
 
-// Подтверждаем отзыв
 confirmWithdrawButton.addEventListener('click', async () => {
   if (!checkTelegram()) {
     return;
@@ -652,10 +619,8 @@ confirmWithdrawButton.addEventListener('click', async () => {
   try {
     await apiRequest('/api/withdraw', 'POST');
 
-    // После успешной отмены сразу показываем форму.
-    // Не показываем отдельное сообщение об отзыве.
-    currentWish = null;
-
+    // После успешного отзыва сразу показываем форму.
+    // Отдельное сообщение об отзыве не показываем.
     wishInput.value = '';
     signatureInput.value = '';
     counter.textContent = '0';
@@ -664,7 +629,6 @@ confirmWithdrawButton.addEventListener('click', async () => {
 
   } catch (error) {
     console.error(error);
-
     status.textContent =
       error.message || 'Не удалось отозвать пожелание.';
   } finally {
@@ -673,10 +637,12 @@ confirmWithdrawButton.addEventListener('click', async () => {
 });
 
 
-// При открытии Mini App загружаем пожелание
+// -------------------------
+// Первоначальная загрузка
+// -------------------------
+
 loadMyWish();
 
-// После загрузки рукописного шрифта пересчитываем высоту поля
 document.fonts?.ready.then(() => {
   if (!wishFormView.hidden) {
     resizeWishInput();
