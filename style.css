@@ -1,15 +1,24 @@
 
-/* Файлы шрифтов лежат рядом с этим файлом */
+/* ---------- Шрифты ---------- */
+
 @font-face {
   font-family: 'PP Right Gothic';
-  src: url('rightgothic.woff2') format('woff2');
+  src: url('./fonts/rightgothic.woff2') format('woff2');
   font-weight: 100 900;
   font-display: swap;
 }
 
 @font-face {
   font-family: 'Florisel Script';
-  src: url('florisel.woff2') format('woff2');
+  src: url('./fonts/florisel.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Lumios Typewriter';
+  src: url('./fonts/LumiosTypewriter-Old.woff2') format('woff2');
+  font-weight: normal;
+  font-style: normal;
   font-display: swap;
 }
 
@@ -24,6 +33,7 @@
 
   --font-text: 'PP Right Gothic', 'Literata', Georgia, serif;
   --font-hand: 'Florisel Script', 'Great Vibes', cursive;
+  --font-typewriter: 'Lumios Typewriter', monospace;
 
   --row: 28px;
 }
@@ -314,7 +324,7 @@ textarea.lines {
   color: var(--muted);
 }
 
-/* ---------- Плашка статуса ---------- */
+/* ---------- Почтовый штамп статуса ---------- */
 
 .badge {
   position: relative;
@@ -324,19 +334,40 @@ textarea.lines {
   max-width: 100%;
   margin: 0 auto 16px;
   padding: 9px 16px;
-  border: 0.5px solid var(--navy);
-  border-radius: 16px;
-  color: var(--navy);
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.25;
   text-align: center;
   white-space: normal;
-  filter: drop-shadow(0 0 7.5px var(--glow));
 }
 
 .badge.pending {
-  background: #e2e2e2;
+  position: relative;
+  padding: 23px 16px 11px;
+  border: 1px solid rgba(123, 41, 45, 0.85);
+  outline: 1px solid rgba(123, 41, 45, 0.65);
+  outline-offset: -5px;
+  border-radius: 2px;
+  background: #f5e5d5;
+  color: #7b292d;
+  font-family: var(--font-typewriter);
+  font-size: 13px;
+  font-weight: normal;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  filter: drop-shadow(0 2px 3px rgba(0, 4, 51, 0.12));
+  transform: rotate(-0.7deg);
+}
+
+.badge.pending::before {
+  content: 'ПОЧТА';
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  color: rgba(123, 41, 45, 0.85);
+  font-family: var(--font-typewriter);
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0.2em;
+  text-align: center;
 }
 
 /* ---------- Экран одобренного письма ---------- */
