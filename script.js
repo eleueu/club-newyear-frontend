@@ -34,6 +34,7 @@ const approvedTitle = document.getElementById('approved-title');
 const approvedDescription = document.getElementById('approved-description');
 const openCardButton = document.getElementById('open-card-button');
 const backToEnvelopeButton = document.getElementById('back-to-envelope');
+backToEnvelopeButton.hidden = true;
 
 const receivedWishText = document.getElementById('received-wish-text');
 const receivedWishSignature = document.getElementById('received-wish-signature');
