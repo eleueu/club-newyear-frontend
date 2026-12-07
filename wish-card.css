@@ -1,4 +1,3 @@
-
 /* ---------- Обычная полученная открытка ---------- */
 
 .received-postcard {
@@ -125,32 +124,34 @@
   overflow: hidden !important;
 }
 
-/* ---------- Переключатель фонов в режиме предпросмотра ---------- */
+/* ---------- Переключатель административной песочницы ---------- */
 
-#wish-card-preview-controls {
+.sandbox-switcher {
   margin: 0 auto 14px;
-  padding: 10px 0;
+  padding: 0;
   text-align: center;
+  color: var(--paper, #ffeccf);
 }
 
-.wish-card-preview-caption {
-  margin: 0 0 9px;
-  font-size: 12px;
-  line-height: 1.4;
-  letter-spacing: 0.06em;
-  color: rgba(255, 236, 207, 0.8);
+.sandbox-switcher-caption {
+  margin: 0 0 8px;
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 236, 207, 0.7);
 }
 
-.wish-card-preview-buttons {
+.sandbox-switcher-buttons {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 
-.wish-card-preview-button {
-  width: 34px;
-  height: 34px;
+.sandbox-switcher-button {
+  width: 36px;
+  height: 36px;
   padding: 0;
 
   border: 1px solid rgba(255, 236, 207, 0.55);
@@ -160,14 +161,28 @@
   color: rgba(255, 236, 207, 0.85);
 
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1;
 
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.wish-card-preview-button[aria-pressed="true"] {
+.sandbox-switcher-button[aria-pressed="true"] {
   background: rgba(255, 236, 207, 0.9);
   color: #000433;
   border-color: rgba(255, 236, 207, 0.9);
+}
+
+.sandbox-switcher-button:focus-visible {
+  outline: 2px solid var(--paper, #ffeccf);
+  outline-offset: 3px;
+}
+
+.sandbox-switcher-current {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: rgba(255, 236, 207, 0.75);
 }
