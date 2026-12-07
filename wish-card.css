@@ -124,3 +124,50 @@
   overflow-wrap: anywhere !important;
   overflow: hidden !important;
 }
+
+/* ---------- Переключатель фонов в режиме предпросмотра ---------- */
+
+#wish-card-preview-controls {
+  margin: 0 auto 14px;
+  padding: 10px 0;
+  text-align: center;
+}
+
+.wish-card-preview-caption {
+  margin: 0 0 9px;
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  color: rgba(255, 236, 207, 0.8);
+}
+
+.wish-card-preview-buttons {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+}
+
+.wish-card-preview-button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+
+  border: 1px solid rgba(255, 236, 207, 0.55);
+  border-radius: 50%;
+
+  background: transparent;
+  color: rgba(255, 236, 207, 0.85);
+
+  font: inherit;
+  font-size: 13px;
+
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wish-card-preview-button[aria-pressed="true"] {
+  background: rgba(255, 236, 207, 0.9);
+  color: #000433;
+  border-color: rgba(255, 236, 207, 0.9);
+}
