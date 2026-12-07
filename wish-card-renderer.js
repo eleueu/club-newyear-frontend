@@ -26,34 +26,61 @@
   // Было 28/24 ≈ 1.17. Меньше — плотнее; разумный диапазон 0.9–1.1.
   const LINE_RATIO = 1.0;
 
-  const INK = "#000000";
+  // Цвет «чернил». Тёплый тёмно-коричневый (сепия) мягче чисто чёрного
+  // рядом с акварельными фонами. Было #000000.
+  const INK = "#3a2a20";
+
   const FONT_FAMILY = '"Florisel Script"';
 
-  // Слова, которые в Florisel Script читаются плохо (заглавные буквы
-  // с завитками). Они рисуются запасным шрифтом с засечками.
-  const SERIF_WORDS = ["МГУ"];
+  // Слова-аббревиатуры, которые в Florisel Script читаются плохо
+  // (заглавные буквы с завитками).
+  const ACRONYMS = ["МГУ"];
+
+  // Как их рисовать:
+  //   "serif"  — запасным шрифтом с засечками (см. ниже);
+  //   "lower"  — тем же рукописным шрифтом, но строчными: «мгу»;
+  //   "script" — как есть, заглавными рукописным шрифтом.
+  const ACRONYM_MODE = "serif";
+
   const SERIF_FAMILY = 'Georgia, "Times New Roman", serif';
   const SERIF_STYLE = "italic";
-  const SERIF_SCALE = 0.9; // размер относительно основного текста
+  const SERIF_SCALE = 0.72; // размер относительно основного текста
 
   const ANONYMOUS_SIGNATURE =
     "От анонимного участника Клуба классической музыки МГУ";
 
   // Зоны текста — доли от ширины и высоты открытки.
-  // Если на каком-то фоне оформление мешает, правьте зону только для него
-  // в CARDS ниже (достаточно указать изменившиеся числа).
+  // Пожелание везде одинаковое; подпись у каждого фона своя, потому что
+  // в нижней части оформление разное (лампа, снегири, белка, конверт).
+  // Зоны подписи подобраны по измерению: это чистая бумага без оформления
+  // сразу под пожеланием, по центру открытки.
   const DEFAULT_ZONES = {
     wish:      { left: 0.14, top: 0.25, width: 0.72, height: 0.43 },
     signature: { left: 0.14, top: 0.79, width: 0.72, height: 0.17 }
   };
 
+  // Порядок такой же, как у кнопок «Открытка 1–4» на странице проверки.
   const CARDS = [
-    { src: "cards/card-1.png" },
-    { src: "cards/card-2.png" },
-    { src: "cards/card-3.png" },
-    { src: "cards/card-4.png" }
-    // Пример индивидуальной зоны подписи для одного фона:
-    // { src: "cards/card-3.png", signature: { top: 0.76, height: 0.2 } }
+    {
+      // 1 — тёплая, лампа и снегири
+      src: "cards/card-1.png",
+      signature: { left: 0.330, top: 0.690, width: 0.345, height: 0.130 }
+    },
+    {
+      // 2 — светлая, снегири
+      src: "cards/card-2.png",
+      signature: { left: 0.307, top: 0.694, width: 0.430, height: 0.130 }
+    },
+    {
+      // 3 — белка и санки
+      src: "cards/card-3.png",
+      signature: { left: 0.307, top: 0.698, width: 0.440, height: 0.150 }
+    },
+    {
+      // 4 — конверт и звезда
+      src: "cards/card-4.png",
+      signature: { left: 0.280, top: 0.690, width: 0.490, height: 0.130 }
+    }
   ];
 
   /* ===================================================================== */
@@ -114,12 +141,40 @@
 
   /* ---------- Шрифты и измерение ---------- */
 
-  function isSerifWord(word) {
+  function isAcronym(word) {
     const core = word
       .replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "")
       .toUpperCase();
 
-    return SERIF_WORDS.includes(core);
+    return ACRONYMS.includes(core);
+  }
+
+  // На странице проверки режим и цвет можно переключать кнопками.
+  function acronymMode() {
+    return window.__wishCardPreviewAcronym || ACRONYM_MODE;
+  }
+
+  function inkColor() {
+    return window.__wishCardPreviewInk || INK;
+  }
+
+  // Что именно рисуем для слова и каким шрифтом.
+  function prepareWord(word) {
+    if (!isAcronym(word)) {
+      return { text: word, serif: false };
+    }
+
+    const mode = acronymMode();
+
+    if (mode === "serif") {
+      return { text: word, serif: true };
+    }
+
+    if (mode === "lower") {
+      return { text: word.toLowerCase(), serif: false };
+    }
+
+    return { text: word, serif: false };
   }
 
   function setFont(context, serif, px) {
@@ -164,7 +219,8 @@
       };
 
       for (const word of words) {
-        const item = makeItem(context, word, isSerifWord(word), px);
+        const prepared = prepareWord(word);
+        const item = makeItem(context, prepared.text, prepared.serif, px);
         const needed = items.length ? width + space + item.width : item.width;
 
         if (needed <= maxWidth) {
@@ -235,7 +291,7 @@
 
     let y = zone.top + (zone.height - totalHeight) / 2 + lineHeight / 2;
 
-    context.fillStyle = INK;
+    context.fillStyle = inkColor();
     context.textAlign = "left";
     context.textBaseline = "middle";
 
