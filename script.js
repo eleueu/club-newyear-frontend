@@ -74,12 +74,11 @@ let cardPollingTimer = null;
 let cardCheckInProgress = false;
 let availableCard = null;
 
+// Ссылка на PNG обычной открытки, созданная в браузере.
+let currentWishDownloadUrl = null;
+
 // Данные административной песочницы (только при ?sandbox=1)
 let sandboxCards = null;
-
-// Отдельный URL готовой PNG обычной открытки.
-// Видео использует собственную серверную ссылку.
-let wishDownloadUrl = null;
 
 // Подготавливаем Mini App к работе внутри Telegram
 if (tg) {
@@ -158,6 +157,46 @@ async function apiRequest(path, method = 'GET', body = null) {
   }
 
   return data;
+}
+
+
+// -------------------------
+// СКАЧИВАНИЕ ОБЫЧНОЙ ОТКРЫТКИ
+// -------------------------
+
+function revokeWishDownloadUrl() {
+  if (currentWishDownloadUrl) {
+    URL.revokeObjectURL(currentWishDownloadUrl);
+    currentWishDownloadUrl = null;
+  }
+}
+
+function setWishDownload(blob) {
+  if (!(blob instanceof Blob) || blob.size === 0) {
+    throw new Error('Не удалось подготовить файл открытки для скачивания.');
+  }
+
+  revokeWishDownloadUrl();
+
+  currentWishDownloadUrl = URL.createObjectURL(blob);
+
+  downloadCard.href = currentWishDownloadUrl;
+  downloadCard.download = 'novogodnyaya-otkrytka.png';
+  downloadCard.dataset.fileName = 'novogodnyaya-otkrytka.png';
+  downloadCard.hidden = false;
+}
+
+// Рендерер возвращает готовый PNG только после полной отрисовки.
+async function prepareWishDownload() {
+  if (typeof window.renderWishCard !== 'function') {
+    throw new Error(
+      'Не удалось запустить создание открытки. Проверьте подключение wish-card-renderer.js.'
+    );
+  }
+
+  const blob = await window.renderWishCard();
+
+  setWishDownload(blob);
 }
 
 
@@ -265,6 +304,14 @@ window.addEventListener('sandbox-card-change', (event) => {
     'is-signed',
     Boolean(card.wish?.signature)
   );
+
+  // Если открытка уже показана, обновляем и файл для скачивания.
+  if (!receivedCardView.hidden && !receivedWishCard.hidden) {
+    prepareWishDownload().catch((error) => {
+      console.error('Не удалось обновить файл открытки:', error);
+      status.textContent = error.message;
+    });
+  }
 });
 
 
@@ -438,14 +485,18 @@ receivedVideo.addEventListener('error', () => {
 downloadCard.addEventListener('click', (event) => {
   const url = downloadCard.href;
 
-  // Blob-ссылку PNG обрабатывает браузер через атрибут download.
-  // Telegram downloadFile принимает серверные URL, а не blob: URL.
+  if (!url) {
+    return;
+  }
+
+  // blob-ссылку Telegram downloadFile не принимает.
+  // Для PNG оставляем стандартное браузерное скачивание через
+  // атрибут download, который назначается в setWishDownload().
   if (url.startsWith('blob:')) {
     return;
   }
 
   if (
-    !url ||
     !tg ||
     typeof tg.downloadFile !== 'function' ||
     !tg.isVersionAtLeast?.('8.0')
@@ -511,15 +562,15 @@ function playCardReveal() {
   }, CARD_REVEAL_MS);
 }
 
-// Показывает открытку любого типа.
-// Видео проходит через прежнюю функцию загрузки.
-// Обычная открытка сначала полностью рендерится в PNG,
-// и только после этого начинается открытие конверта.
+// Показывает открытку любого типа. Пока видео готовится,
+// на экране остаётся конверт.
 async function presentCard(card, { animate = true, markOpened = true } = {}) {
   if (card.type === 'video') {
     await loadVideoCard(card);
-
   } else if (card.type === 'wish') {
+    // Освобождаем предыдущую PNG-ссылку.
+    revokeWishDownloadUrl();
+
     releaseVideoUrl();
 
     receivedWishText.textContent = card.wish?.text || '';
@@ -533,40 +584,13 @@ async function presentCard(card, { animate = true, markOpened = true } = {}) {
       Boolean(card.wish?.signature)
     );
 
-    // Удаляем предыдущую временную ссылку на PNG, если она была.
-    if (wishDownloadUrl) {
-      URL.revokeObjectURL(wishDownloadUrl);
-      wishDownloadUrl = null;
-    }
-
-    // Ждём, пока renderer загрузит выбранный фон, отрисует текст
-    // и создаст полноценный PNG-файл.
-    if (typeof window.renderWishCard !== 'function') {
-      throw new Error(
-        'Не удалось запустить создание открытки. Проверьте подключение wish-card-renderer.js.'
-      );
-    }
-
-    const postcardBlob = await window.renderWishCard();
-
-    if (!(postcardBlob instanceof Blob) || postcardBlob.size === 0) {
-      throw new Error('Не удалось подготовить изображение открытки.');
-    }
-
-    // Для обычной открытки используем локальный PNG.
-    // Это не затрагивает серверную ссылку и скачивание видео.
-    wishDownloadUrl = URL.createObjectURL(postcardBlob);
-
-    downloadCard.href = wishDownloadUrl;
-    downloadCard.download = 'novogodnyaya-otkrytka.png';
-    downloadCard.dataset.fileName = 'novogodnyaya-otkrytka.png';
+    // Дожидаемся готового PNG. До этого момента конверт остаётся на экране.
+    await prepareWishDownload();
 
   } else {
     throw new Error('Сервер вернул неизвестный тип открытки.');
   }
 
-  // К этому моменту обычная PNG уже готова.
-  // Поэтому конверт начинает открываться только после рендеринга.
   if (animate) {
     await playEnvelopeOpening();
   }
@@ -703,6 +727,7 @@ async function openReceivedCard() {
 
 function returnToEnvelope() {
   releaseVideoUrl();
+  revokeWishDownloadUrl();
 
   receivedVideo.hidden = false;
   downloadCard.hidden = false;
@@ -736,6 +761,9 @@ window.addEventListener('focus', () => {
     checkMyCardAvailability();
   }
 });
+
+// Освобождаем временный адрес PNG при закрытии страницы.
+window.addEventListener('pagehide', revokeWishDownloadUrl);
 
 
 // -------------------------
