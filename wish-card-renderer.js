@@ -1,4 +1,3 @@
-
 (() => {
   "use strict";
 
@@ -11,7 +10,7 @@
   const SIGNATURE_FONT_MIN = 12;
 
   const FONT_STEP = 0.5;
-  const LINE_RATIO = 1.0;
+  const LINE_RATIO = 0.85;
 
   const FONT_FAMILY = '"Florisel Script"';
 
@@ -76,8 +75,15 @@
     }
   ];
 
-  const previewMode =
-    new URLSearchParams(window.location.search).get("preview") === "wish";
+  const SANDBOX_LABELS = [
+    "Короткая",
+    "Анонимная",
+    "Длинная",
+    "Анонимная"
+  ];
+
+  const sandboxMode =
+    new URLSearchParams(window.location.search).get("sandbox") === "1";
 
   const wishCard = document.getElementById("received-wish-card");
   const postcardSurface = wishCard?.querySelector(".received-postcard");
@@ -85,6 +91,7 @@
   const wishSignature = document.getElementById("received-wish-signature");
   const downloadLink = document.getElementById("download-card");
   const receivedCardView = document.getElementById("received-card-view");
+  const sandboxSwitcher = document.getElementById("sandbox-switcher");
 
   if (
     !wishCard ||
@@ -99,17 +106,17 @@
   let currentObjectUrl = null;
   let renderTimeout = null;
   let renderVersion = 0;
-  let previewCardIndex = 0;
+  let sandboxCardIndex = 0;
 
   function setState(state) {
     postcardSurface.dataset.wishState = state;
   }
 
-  // В обычном режиме фон выбирается автоматически.
-  // В режиме предпросмотра фон выбирается кнопками.
+  // В обычном режиме фон выбирается автоматически по хешу.
+  // В режиме песочницы фон задаётся выбранным примером.
   function getCardIndex(text, signature) {
-    if (previewMode) {
-      return previewCardIndex;
+    if (sandboxMode) {
+      return sandboxCardIndex;
     }
 
     const source = `${text}|${signature}`;
@@ -123,34 +130,42 @@
     return (hash >>> 0) % CARDS.length;
   }
 
-  // Создаём переключатель только в режиме предпросмотра.
-  function createPreviewControls() {
-    if (!previewMode || !receivedCardView) {
+  // Переключатель вариантов создаётся только в административной
+  // песочнице. Он живёт вне изображения открытки.
+  function createSandboxSwitcher() {
+    if (!sandboxMode || !sandboxSwitcher) {
       return;
     }
 
-    const controls = document.createElement("div");
-    controls.id = "wish-card-preview-controls";
-    controls.setAttribute("aria-label", "Выбор фона открытки");
+    sandboxSwitcher.hidden = false;
+    sandboxSwitcher.innerHTML = "";
 
     const caption = document.createElement("p");
-    caption.className = "wish-card-preview-caption";
-    caption.textContent = "Предпросмотр оформления";
+    caption.className = "sandbox-switcher-caption";
+    caption.textContent = "Вариант открытки";
 
     const buttons = document.createElement("div");
-    buttons.className = "wish-card-preview-buttons";
+    buttons.className = "sandbox-switcher-buttons";
+    buttons.setAttribute("role", "tablist");
 
-    CARDS.forEach((card, index) => {
+    const current = document.createElement("p");
+    current.className = "sandbox-switcher-current";
+    current.textContent = SANDBOX_LABELS[0];
+
+    CARDS.forEach((_, index) => {
       const button = document.createElement("button");
 
       button.type = "button";
       button.textContent = String(index + 1);
-      button.className = "wish-card-preview-button";
-      button.setAttribute("aria-label", `Фон открытки ${index + 1}`);
+      button.className = "sandbox-switcher-button";
+      button.setAttribute(
+        "aria-label",
+        `Открытка ${index + 1}: ${SANDBOX_LABELS[index]}`
+      );
       button.setAttribute("aria-pressed", String(index === 0));
 
       button.addEventListener("click", () => {
-        previewCardIndex = index;
+        sandboxCardIndex = index;
 
         buttons.querySelectorAll("button").forEach((item, itemIndex) => {
           item.setAttribute(
@@ -159,16 +174,43 @@
           );
         });
 
+        current.textContent = SANDBOX_LABELS[index];
+
+        // Сообщаем script.js, что нужно подменить текст и подпись.
+        // Рендерер уже выставил свой индекс — фон будет нужный.
+        window.dispatchEvent(
+          new CustomEvent("sandbox-card-change", {
+            detail: { index }
+          })
+        );
+
         scheduleRender();
       });
 
       buttons.appendChild(button);
     });
 
-    controls.appendChild(caption);
-    controls.appendChild(buttons);
+    sandboxSwitcher.appendChild(caption);
+    sandboxSwitcher.appendChild(buttons);
+    sandboxSwitcher.appendChild(current);
 
-    receivedCardView.insertBefore(controls, wishCard);
+    // script.js выставляет индекс перед первым показом открытки.
+    window.setSandboxCardIndex = (index) => {
+      if (!Number.isInteger(index) || index < 0 || index >= CARDS.length) {
+        return;
+      }
+
+      sandboxCardIndex = index;
+
+      buttons.querySelectorAll("button").forEach((item, itemIndex) => {
+        item.setAttribute(
+          "aria-pressed",
+          String(itemIndex === index)
+        );
+      });
+
+      current.textContent = SANDBOX_LABELS[index];
+    };
   }
 
   function zonesFor(card, width, height) {
@@ -530,7 +572,7 @@
     }, 100);
   }
 
-  createPreviewControls();
+  createSandboxSwitcher();
 
   const observer = new MutationObserver(scheduleRender);
 
