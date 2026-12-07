@@ -1,4 +1,3 @@
-
 (() => {
   "use strict";
 
@@ -48,6 +47,11 @@
     noSignature: {
       wish: "Желаю счастья, здоровья и исполнения желаний!",
       signature: ""
+    },
+    mgu: {
+      wish: "С Новым годом, друзья! Пусть в МГУ и за его стенами " +
+        "всегда звучит прекрасная музыка!",
+      signature: "Студент МГУ"
     }
   };
 
@@ -79,7 +83,12 @@
       <button type="button" data-preset="long">300 + 60 символов</button>
       <button type="button" data-preset="anonymous">300 символов, анонимно</button>
       <button type="button" data-preset="noSignature">Короткий, анонимно</button>
+      <button type="button" data-preset="mgu">«МГУ» в тексте</button>
     </div>
+    <label class="wish-preview-guides">
+      <input type="checkbox" data-guides>
+      Показать зоны текста (красная — пожелание, синяя — подпись)
+    </label>
     <p class="wish-preview-counter"></p>
   `;
 
@@ -93,6 +102,13 @@
       `Пожелание: ${wishLength}/300 · Подпись: ${signatureLength}/60`;
   }
 
+  // Изменение текста запускает обычную отрисовку открытки.
+  function rerender() {
+    const currentText = text.textContent;
+    text.textContent = currentText + " ";
+    text.textContent = currentText;
+  }
+
   function selectBackground(index) {
     selectedIndex = index;
     window.__wishCardPreviewIndex = index;
@@ -104,11 +120,7 @@
       );
     });
 
-    // Изменение текста запускает обычную отрисовку открытки.
-    const currentText = text.textContent;
-    text.textContent = currentText + " ";
-    text.textContent = currentText;
-
+    rerender();
     updateCounter();
   }
 
@@ -136,6 +148,11 @@
     button.addEventListener("click", () => {
       selectPreset(button.dataset.preset);
     });
+  });
+
+  panel.querySelector("[data-guides]").addEventListener("change", (event) => {
+    window.__wishCardPreviewGuides = event.target.checked;
+    rerender();
   });
 
   selectBackground(0);
