@@ -85,6 +85,19 @@
       <button type="button" data-preset="noSignature">Короткий, анонимно</button>
       <button type="button" data-preset="mgu">«МГУ» в тексте</button>
     </div>
+    <p class="wish-preview-label">Цвет текста</p>
+    <div class="wish-preview-presets">
+      <button type="button" data-ink="#3a2a20">Сепия</button>
+      <button type="button" data-ink="#000000">Чёрный</button>
+      <button type="button" data-ink="#2a2f4a">Тёмно-синий</button>
+      <button type="button" data-ink="#5a4030">Тёплый коричневый</button>
+    </div>
+    <p class="wish-preview-label">«МГУ» в тексте</p>
+    <div class="wish-preview-presets">
+      <button type="button" data-acronym="serif">С засечками</button>
+      <button type="button" data-acronym="lower">Строчными, «мгу»</button>
+      <button type="button" data-acronym="script">Заглавными, рукописным</button>
+    </div>
     <label class="wish-preview-guides">
       <input type="checkbox" data-guides>
       Показать зоны текста (красная — пожелание, синяя — подпись)
@@ -150,10 +163,46 @@
     });
   });
 
+  // Цвет текста: переключаем и перерисовываем открытку.
+  function selectInk(ink) {
+    window.__wishCardPreviewInk = ink;
+
+    panel.querySelectorAll("[data-ink]").forEach((button) => {
+      button.classList.toggle("selected", button.dataset.ink === ink);
+    });
+
+    rerender();
+  }
+
+  // Начертание «МГУ».
+  function selectAcronym(mode) {
+    window.__wishCardPreviewAcronym = mode;
+
+    panel.querySelectorAll("[data-acronym]").forEach((button) => {
+      button.classList.toggle("selected", button.dataset.acronym === mode);
+    });
+
+    rerender();
+  }
+
+  panel.querySelectorAll("[data-ink]").forEach((button) => {
+    button.addEventListener("click", () => selectInk(button.dataset.ink));
+  });
+
+  panel.querySelectorAll("[data-acronym]").forEach((button) => {
+    button.addEventListener("click", () => {
+      selectAcronym(button.dataset.acronym);
+    });
+  });
+
   panel.querySelector("[data-guides]").addEventListener("change", (event) => {
     window.__wishCardPreviewGuides = event.target.checked;
     rerender();
   });
+
+  // Начальные значения совпадают с настройками renderer.
+  panel.querySelector('[data-ink="#3a2a20"]').classList.add("selected");
+  panel.querySelector('[data-acronym="serif"]').classList.add("selected");
 
   selectBackground(0);
   selectPreset("long");
