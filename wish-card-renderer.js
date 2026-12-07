@@ -1,3 +1,4 @@
+
 (() => {
   "use strict";
 
@@ -90,7 +91,6 @@
   const wishText = document.getElementById("received-wish-text");
   const wishSignature = document.getElementById("received-wish-signature");
   const downloadLink = document.getElementById("download-card");
-  const receivedCardView = document.getElementById("received-card-view");
   const sandboxSwitcher = document.getElementById("sandbox-switcher");
 
   if (
@@ -108,12 +108,20 @@
   let renderVersion = 0;
   let sandboxCardIndex = 0;
 
+  // Кеш загруженных изображений.
+  const imageCache = new Map();
+
+  // Кеш готовых PNG.
+  const blobCache = new Map();
+  const MAX_BLOB_CACHE = 8;
+
+  // Единая загрузка шрифта.
+  let fontPromise = null;
+
   function setState(state) {
     postcardSurface.dataset.wishState = state;
   }
 
-  // В обычном режиме фон выбирается автоматически по хешу.
-  // В режиме песочницы фон задаётся выбранным примером.
   function getCardIndex(text, signature) {
     if (sandboxMode) {
       return sandboxCardIndex;
@@ -130,8 +138,56 @@
     return (hash >>> 0) % CARDS.length;
   }
 
-  // Переключатель вариантов создаётся только в административной
-  // песочнице. Он живёт вне изображения открытки.
+  // Загружаем каждое изображение только один раз.
+  function loadImage(src) {
+    if (imageCache.has(src)) {
+      return imageCache.get(src);
+    }
+
+    const promise = new Promise((resolve, reject) => {
+      const image = new Image();
+
+      image.onload = () => resolve(image);
+      image.onerror = () => {
+        imageCache.delete(src);
+        reject(new Error(`Не удалось загрузить изображение: ${src}`));
+      };
+
+      image.src = src;
+
+      if (image.complete && image.naturalWidth > 0) {
+        resolve(image);
+      }
+    });
+
+    imageCache.set(src, promise);
+
+    return promise;
+  }
+
+  // Загружаем шрифт один раз.
+  function loadFont(text) {
+    if (!document.fonts || !document.fonts.load) {
+      return Promise.resolve();
+    }
+
+    if (!fontPromise) {
+      fontPromise = document.fonts.load(
+        `24px ${FONT_FAMILY}`
+      ).catch((error) => {
+        fontPromise = null;
+        throw error;
+      });
+    }
+
+    return fontPromise.then(() =>
+      document.fonts.load(
+        `24px ${FONT_FAMILY}`,
+        text
+      )
+    );
+  }
+
   function createSandboxSwitcher() {
     if (!sandboxMode || !sandboxSwitcher) {
       return;
@@ -158,11 +214,16 @@
       button.type = "button";
       button.textContent = String(index + 1);
       button.className = "sandbox-switcher-button";
+
       button.setAttribute(
         "aria-label",
         `Открытка ${index + 1}: ${SANDBOX_LABELS[index]}`
       );
-      button.setAttribute("aria-pressed", String(index === 0));
+
+      button.setAttribute(
+        "aria-pressed",
+        String(index === 0)
+      );
 
       button.addEventListener("click", () => {
         sandboxCardIndex = index;
@@ -176,8 +237,6 @@
 
         current.textContent = SANDBOX_LABELS[index];
 
-        // Сообщаем script.js, что нужно подменить текст и подпись.
-        // Рендерер уже выставил свой индекс — фон будет нужный.
         window.dispatchEvent(
           new CustomEvent("sandbox-card-change", {
             detail: { index }
@@ -194,7 +253,6 @@
     sandboxSwitcher.appendChild(buttons);
     sandboxSwitcher.appendChild(current);
 
-    // script.js выставляет индекс перед первым показом открытки.
     window.setSandboxCardIndex = (index) => {
       if (!Number.isInteger(index) || index < 0 || index >= CARDS.length) {
         return;
@@ -226,6 +284,7 @@
         ...DEFAULT_ZONES.wish,
         ...card.wish
       }),
+
       signature: toPixels({
         ...DEFAULT_ZONES.signature,
         ...card.signature
@@ -275,6 +334,7 @@
 
       for (const word of words) {
         const item = makeItem(context, word, px);
+
         const needed = items.length
           ? width + space + item.width
           : item.width;
@@ -323,38 +383,54 @@
     return { lines, space };
   }
 
+  // Бинарный поиск вместо перебора всех размеров шрифта.
   function fitText(context, text, zone, scale, maxSize, minSize) {
-    let size = maxSize;
-    let result = null;
+    const steps = Math.round((maxSize - minSize) / FONT_STEP);
 
-    for (; size >= minSize; size -= FONT_STEP) {
-      result = wrapText(
+    let low = 0;
+    let high = steps;
+    let best = null;
+
+    while (low <= high) {
+      const middle = Math.floor((low + high) / 2);
+      const size = maxSize - middle * FONT_STEP;
+
+      const result = wrapText(
         context,
         text,
         zone.width,
         size * scale
       );
 
-      if (
+      const fits =
         result.lines.length *
         size *
         scale *
-        LINE_RATIO <= zone.height
-      ) {
-        return { size, ...result };
+        LINE_RATIO <= zone.height;
+
+      if (fits) {
+        best = { size, ...result };
+        high = middle - 1;
+      } else {
+        low = middle + 1;
       }
     }
 
-    size = minSize;
+    if (best) {
+      return best;
+    }
 
-    result = wrapText(
+    const result = wrapText(
       context,
       text,
       zone.width,
-      size * scale
+      minSize * scale
     );
 
-    return { size, ...result };
+    return {
+      size: minSize,
+      ...result
+    };
   }
 
   function drawLines(context, layout, zone, px, ink) {
@@ -401,6 +477,52 @@
     return version !== renderVersion || wishCard.hidden;
   }
 
+  function getCacheKey(text, signature, index) {
+    return `${index}|${text}|${signature}`;
+  }
+
+  function saveBlobToCache(key, blob) {
+    if (blobCache.has(key)) {
+      blobCache.delete(key);
+    }
+
+    blobCache.set(key, blob);
+
+    while (blobCache.size > MAX_BLOB_CACHE) {
+      const oldestKey = blobCache.keys().next().value;
+      blobCache.delete(oldestKey);
+    }
+  }
+
+  function showBlob(blob, text, signature) {
+    const previousUrl = currentObjectUrl;
+
+    currentObjectUrl = URL.createObjectURL(blob);
+
+    postcardSurface.style.setProperty(
+      "--wish-card-image",
+      `url("${currentObjectUrl}")`
+    );
+
+    postcardSurface.setAttribute("role", "img");
+
+    postcardSurface.setAttribute(
+      "aria-label",
+      `${text} ${signature}`
+    );
+
+    setState("ready");
+
+    downloadLink.href = currentObjectUrl;
+    downloadLink.download = "novogodnyaya-otkrytka.png";
+    downloadLink.dataset.fileName = "novogodnyaya-otkrytka.png";
+    downloadLink.hidden = false;
+
+    if (previousUrl) {
+      URL.revokeObjectURL(previousUrl);
+    }
+  }
+
   async function renderPostcard() {
     if (wishCard.hidden) {
       return;
@@ -424,29 +546,45 @@
     const imageIndex = getCardIndex(text, signature);
     const card = CARDS[imageIndex] || CARDS[0];
 
+    const cacheKey = getCacheKey(
+      text,
+      signature,
+      imageIndex
+    );
+
     postcardSurface.style.setProperty(
       "--wish-card-ink",
       card.ink
     );
 
     try {
-      if (document.fonts && document.fonts.load) {
-        await document.fonts.load(
-          `24px ${FONT_FAMILY}`,
-          text + signature
+      // Если такая открытка уже создавалась, используем готовый PNG.
+      if (blobCache.has(cacheKey)) {
+        if (isStale(version)) {
+          return;
+        }
+
+        showBlob(
+          blobCache.get(cacheKey),
+          text,
+          signature
         );
+
+        return;
       }
 
-      const image = new Image();
-      image.src = card.src;
-
-      await image.decode();
+      // Параллельно загружаем фон и шрифт.
+      const [image] = await Promise.all([
+        loadImage(card.src),
+        loadFont(text + signature)
+      ]);
 
       if (isStale(version)) {
         return;
       }
 
       const canvas = document.createElement("canvas");
+
       canvas.width = image.naturalWidth;
       canvas.height = image.naturalHeight;
 
@@ -464,15 +602,8 @@
         canvas.height
       );
 
-      if (document.fonts && document.fonts.ready) {
-        await document.fonts.ready;
-      }
-
-      if (isStale(version)) {
-        return;
-      }
-
       const scale = canvas.width / REF_WIDTH;
+
       const zones = zonesFor(
         card,
         canvas.width,
@@ -513,35 +644,23 @@
         card.ink
       );
 
+      if (isStale(version)) {
+        return;
+      }
+
       const blob = await canvasToBlob(canvas);
 
       if (isStale(version)) {
         return;
       }
 
-      const previousUrl = currentObjectUrl;
-      currentObjectUrl = URL.createObjectURL(blob);
+      saveBlobToCache(cacheKey, blob);
 
-      postcardSurface.style.setProperty(
-        "--wish-card-image",
-        `url("${currentObjectUrl}")`
+      showBlob(
+        blob,
+        text,
+        signature
       );
-
-      postcardSurface.setAttribute("role", "img");
-      postcardSurface.setAttribute(
-        "aria-label",
-        `${text} ${signature}`
-      );
-
-      setState("ready");
-
-      if (previousUrl) {
-        URL.revokeObjectURL(previousUrl);
-      }
-
-      downloadLink.href = currentObjectUrl;
-      downloadLink.download = "novogodnyaya-otkrytka.png";
-      downloadLink.hidden = false;
 
     } catch (error) {
       console.error("Ошибка создания открытки:", error);
@@ -556,20 +675,20 @@
         postcardSurface.removeAttribute("aria-label");
 
         setState("failed");
-      }
 
-      downloadLink.hidden = true;
+        downloadLink.hidden = true;
+      }
     }
   }
 
   function scheduleRender() {
-    setState("pending");
-
+    // Не блокируем интерфейс состоянием pending:
+    // уже показанное изображение остаётся на экране.
     clearTimeout(renderTimeout);
 
     renderTimeout = setTimeout(() => {
       renderPostcard();
-    }, 100);
+    }, 50);
   }
 
   createSandboxSwitcher();
@@ -593,10 +712,28 @@
     attributeFilter: ["hidden"]
   });
 
+  // Отдельное скачивание локального Blob.
+  // Не передаём blob: в Telegram.WebApp.downloadFile().
   downloadLink.addEventListener("click", (event) => {
-    if (downloadLink.href.startsWith("blob:")) {
-      event.stopImmediatePropagation();
+    const url = downloadLink.href;
+
+    if (!url.startsWith("blob:")) {
+      return;
     }
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    const temporaryLink = document.createElement("a");
+
+    temporaryLink.href = url;
+    temporaryLink.download =
+      downloadLink.dataset.fileName ||
+      "novogodnyaya-otkrytka.png";
+
+    document.body.appendChild(temporaryLink);
+    temporaryLink.click();
+    temporaryLink.remove();
   }, true);
 
   window.addEventListener("pagehide", () => {
