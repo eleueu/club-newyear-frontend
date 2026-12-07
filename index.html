@@ -13,8 +13,8 @@
   <link rel="stylesheet" href="wish-card.css">
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="script.js" defer></script>
   <script src="wish-card-renderer.js" defer></script>
+  <script src="script.js" defer></script>
 </head>
 
 <body>
@@ -126,20 +126,20 @@
         </section>
       </div>
 
-      <div id="received-video-card" class="received-video-card" hidden>
-        <video
-          id="received-video"
-          controls
-          playsinline
-          preload="auto"
-        ></video>
-
-        <p id="received-video-caption" class="video-caption"></p>
-      </div>
-
-      <a id="download-card" class="card-download" hidden>
-        Скачать открытку
-      </a>
+     <div id="received-video-card" class="received-video-card" hidden>
+      <h2 id="received-video-caption">Видеооткрытка</h2>
+    
+      <video
+        id="received-video"
+        controls
+        playsinline
+        preload="metadata"
+      ></video>
+    </div>
+    
+    <a id="download-card" class="card-download" href="#" hidden>
+      Скачать открытку
+    </a>
     </section>
 
     <p id="form-notice" class="notice" role="status"></p>
