@@ -2,8 +2,6 @@
 (() => {
   "use strict";
 
-  /* ---------- Настройки открыток ---------- */
-
   const REF_WIDTH = 314;
 
   const WISH_FONT_MAX = 34;
@@ -78,13 +76,15 @@
     }
   ];
 
-  /* ---------- Элементы страницы ---------- */
+  const previewMode =
+    new URLSearchParams(window.location.search).get("preview") === "wish";
 
   const wishCard = document.getElementById("received-wish-card");
   const postcardSurface = wishCard?.querySelector(".received-postcard");
   const wishText = document.getElementById("received-wish-text");
   const wishSignature = document.getElementById("received-wish-signature");
   const downloadLink = document.getElementById("download-card");
+  const receivedCardView = document.getElementById("received-card-view");
 
   if (
     !wishCard ||
@@ -99,15 +99,19 @@
   let currentObjectUrl = null;
   let renderTimeout = null;
   let renderVersion = 0;
+  let previewCardIndex = 0;
 
   function setState(state) {
     postcardSurface.dataset.wishState = state;
   }
 
-  /* ---------- Выбор фона ---------- */
-
-  // Один и тот же текст получает один и тот же фон.
+  // В обычном режиме фон выбирается автоматически.
+  // В режиме предпросмотра фон выбирается кнопками.
   function getCardIndex(text, signature) {
+    if (previewMode) {
+      return previewCardIndex;
+    }
+
     const source = `${text}|${signature}`;
     let hash = 2166136261;
 
@@ -117,6 +121,54 @@
     }
 
     return (hash >>> 0) % CARDS.length;
+  }
+
+  // Создаём переключатель только в режиме предпросмотра.
+  function createPreviewControls() {
+    if (!previewMode || !receivedCardView) {
+      return;
+    }
+
+    const controls = document.createElement("div");
+    controls.id = "wish-card-preview-controls";
+    controls.setAttribute("aria-label", "Выбор фона открытки");
+
+    const caption = document.createElement("p");
+    caption.className = "wish-card-preview-caption";
+    caption.textContent = "Предпросмотр оформления";
+
+    const buttons = document.createElement("div");
+    buttons.className = "wish-card-preview-buttons";
+
+    CARDS.forEach((card, index) => {
+      const button = document.createElement("button");
+
+      button.type = "button";
+      button.textContent = String(index + 1);
+      button.className = "wish-card-preview-button";
+      button.setAttribute("aria-label", `Фон открытки ${index + 1}`);
+      button.setAttribute("aria-pressed", String(index === 0));
+
+      button.addEventListener("click", () => {
+        previewCardIndex = index;
+
+        buttons.querySelectorAll("button").forEach((item, itemIndex) => {
+          item.setAttribute(
+            "aria-pressed",
+            String(itemIndex === index)
+          );
+        });
+
+        scheduleRender();
+      });
+
+      buttons.appendChild(button);
+    });
+
+    controls.appendChild(caption);
+    controls.appendChild(buttons);
+
+    receivedCardView.insertBefore(controls, wishCard);
   }
 
   function zonesFor(card, width, height) {
@@ -139,8 +191,6 @@
     };
   }
 
-  /* ---------- Измерение шрифта ---------- */
-
   function setFont(context, px) {
     context.font = `${px}px ${FONT_FAMILY}`;
   }
@@ -156,8 +206,6 @@
       width: measure(context, text, px)
     };
   }
-
-  /* ---------- Перенос слов ---------- */
 
   function wrapText(context, text, maxWidth, px) {
     const space = measure(context, " ", px);
@@ -203,7 +251,6 @@
           continue;
         }
 
-        // Очень длинное слово — переносим по буквам.
         let part = "";
 
         for (const character of word) {
@@ -211,6 +258,7 @@
 
           if (part && measure(context, test, px) > maxWidth) {
             const done = makeItem(context, part, px);
+
             lines.push({
               items: [done],
               width: done.width
@@ -232,8 +280,6 @@
 
     return { lines, space };
   }
-
-  /* ---------- Подбор размера текста ---------- */
 
   function fitText(context, text, zone, scale, maxSize, minSize) {
     let size = maxSize;
@@ -268,8 +314,6 @@
 
     return { size, ...result };
   }
-
-  /* ---------- Рисование текста ---------- */
 
   function drawLines(context, layout, zone, px, ink) {
     const lineHeight = px * LINE_RATIO;
@@ -314,8 +358,6 @@
   function isStale(version) {
     return version !== renderVersion || wishCard.hidden;
   }
-
-  /* ---------- Создание открытки ---------- */
 
   async function renderPostcard() {
     if (wishCard.hidden) {
@@ -417,10 +459,7 @@
         signature,
         zones.signature,
         scale,
-        Math.min(
-          wishLayout.size,
-          SIGNATURE_FONT_MAX
-        ),
+        Math.min(wishLayout.size, SIGNATURE_FONT_MAX),
         SIGNATURE_FONT_MIN
       );
 
@@ -491,7 +530,7 @@
     }, 100);
   }
 
-  /* ---------- Отслеживание изменений ---------- */
+  createPreviewControls();
 
   const observer = new MutationObserver(scheduleRender);
 
