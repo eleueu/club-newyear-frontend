@@ -90,15 +90,13 @@
   const postcardSurface = wishCard?.querySelector(".received-postcard");
   const wishText = document.getElementById("received-wish-text");
   const wishSignature = document.getElementById("received-wish-signature");
-  const downloadLink = document.getElementById("download-card");
   const sandboxSwitcher = document.getElementById("sandbox-switcher");
 
   if (
     !wishCard ||
     !postcardSurface ||
     !wishText ||
-    !wishSignature ||
-    !downloadLink
+    !wishSignature
   ) {
     return;
   }
@@ -108,20 +106,31 @@
   let renderVersion = 0;
   let sandboxCardIndex = 0;
 
-  // Кеш загруженных изображений.
-  const imageCache = new Map();
-
-  // Кеш готовых PNG.
-  const blobCache = new Map();
-  const MAX_BLOB_CACHE = 8;
-
-  // Единая загрузка шрифта.
-  let fontPromise = null;
+  // Ожидающие запросы на получение готовой PNG-открытки.
+  const renderWaiters = [];
 
   function setState(state) {
     postcardSurface.dataset.wishState = state;
   }
 
+  function resolveRenderWaiters(blob) {
+    const waiters = renderWaiters.splice(0);
+
+    waiters.forEach((waiter) => {
+      waiter.resolve(blob);
+    });
+  }
+
+  function rejectRenderWaiters(error) {
+    const waiters = renderWaiters.splice(0);
+
+    waiters.forEach((waiter) => {
+      waiter.reject(error);
+    });
+  }
+
+  // В обычном режиме фон выбирается автоматически по хешу.
+  // В режиме песочницы фон задаётся выбранным примером.
   function getCardIndex(text, signature) {
     if (sandboxMode) {
       return sandboxCardIndex;
@@ -138,56 +147,8 @@
     return (hash >>> 0) % CARDS.length;
   }
 
-  // Загружаем каждое изображение только один раз.
-  function loadImage(src) {
-    if (imageCache.has(src)) {
-      return imageCache.get(src);
-    }
-
-    const promise = new Promise((resolve, reject) => {
-      const image = new Image();
-
-      image.onload = () => resolve(image);
-      image.onerror = () => {
-        imageCache.delete(src);
-        reject(new Error(`Не удалось загрузить изображение: ${src}`));
-      };
-
-      image.src = src;
-
-      if (image.complete && image.naturalWidth > 0) {
-        resolve(image);
-      }
-    });
-
-    imageCache.set(src, promise);
-
-    return promise;
-  }
-
-  // Загружаем шрифт один раз.
-  function loadFont(text) {
-    if (!document.fonts || !document.fonts.load) {
-      return Promise.resolve();
-    }
-
-    if (!fontPromise) {
-      fontPromise = document.fonts.load(
-        `24px ${FONT_FAMILY}`
-      ).catch((error) => {
-        fontPromise = null;
-        throw error;
-      });
-    }
-
-    return fontPromise.then(() =>
-      document.fonts.load(
-        `24px ${FONT_FAMILY}`,
-        text
-      )
-    );
-  }
-
+  // Переключатель вариантов создаётся только в административной
+  // песочнице. Он живёт вне изображения открытки.
   function createSandboxSwitcher() {
     if (!sandboxMode || !sandboxSwitcher) {
       return;
@@ -214,16 +175,11 @@
       button.type = "button";
       button.textContent = String(index + 1);
       button.className = "sandbox-switcher-button";
-
       button.setAttribute(
         "aria-label",
         `Открытка ${index + 1}: ${SANDBOX_LABELS[index]}`
       );
-
-      button.setAttribute(
-        "aria-pressed",
-        String(index === 0)
-      );
+      button.setAttribute("aria-pressed", String(index === 0));
 
       button.addEventListener("click", () => {
         sandboxCardIndex = index;
@@ -237,6 +193,8 @@
 
         current.textContent = SANDBOX_LABELS[index];
 
+        // Сообщаем script.js, что нужно подменить текст и подпись.
+        // Рендерер уже выставил свой индекс — фон будет нужный.
         window.dispatchEvent(
           new CustomEvent("sandbox-card-change", {
             detail: { index }
@@ -253,6 +211,7 @@
     sandboxSwitcher.appendChild(buttons);
     sandboxSwitcher.appendChild(current);
 
+    // script.js выставляет индекс перед первым показом открытки.
     window.setSandboxCardIndex = (index) => {
       if (!Number.isInteger(index) || index < 0 || index >= CARDS.length) {
         return;
@@ -284,7 +243,6 @@
         ...DEFAULT_ZONES.wish,
         ...card.wish
       }),
-
       signature: toPixels({
         ...DEFAULT_ZONES.signature,
         ...card.signature
@@ -334,7 +292,6 @@
 
       for (const word of words) {
         const item = makeItem(context, word, px);
-
         const needed = items.length
           ? width + space + item.width
           : item.width;
@@ -383,54 +340,38 @@
     return { lines, space };
   }
 
-  // Бинарный поиск вместо перебора всех размеров шрифта.
   function fitText(context, text, zone, scale, maxSize, minSize) {
-    const steps = Math.round((maxSize - minSize) / FONT_STEP);
+    let size = maxSize;
+    let result = null;
 
-    let low = 0;
-    let high = steps;
-    let best = null;
-
-    while (low <= high) {
-      const middle = Math.floor((low + high) / 2);
-      const size = maxSize - middle * FONT_STEP;
-
-      const result = wrapText(
+    for (; size >= minSize; size -= FONT_STEP) {
+      result = wrapText(
         context,
         text,
         zone.width,
         size * scale
       );
 
-      const fits =
+      if (
         result.lines.length *
         size *
         scale *
-        LINE_RATIO <= zone.height;
-
-      if (fits) {
-        best = { size, ...result };
-        high = middle - 1;
-      } else {
-        low = middle + 1;
+        LINE_RATIO <= zone.height
+      ) {
+        return { size, ...result };
       }
     }
 
-    if (best) {
-      return best;
-    }
+    size = minSize;
 
-    const result = wrapText(
+    result = wrapText(
       context,
       text,
       zone.width,
-      minSize * scale
+      size * scale
     );
 
-    return {
-      size: minSize,
-      ...result
-    };
+    return { size, ...result };
   }
 
   function drawLines(context, layout, zone, px, ink) {
@@ -474,63 +415,19 @@
   }
 
   function isStale(version) {
-    return version !== renderVersion || wishCard.hidden;
-  }
-
-  function getCacheKey(text, signature, index) {
-    return `${index}|${text}|${signature}`;
-  }
-
-  function saveBlobToCache(key, blob) {
-    if (blobCache.has(key)) {
-      blobCache.delete(key);
-    }
-
-    blobCache.set(key, blob);
-
-    while (blobCache.size > MAX_BLOB_CACHE) {
-      const oldestKey = blobCache.keys().next().value;
-      blobCache.delete(oldestKey);
-    }
-  }
-
-  function showBlob(blob, text, signature) {
-    const previousUrl = currentObjectUrl;
-
-    currentObjectUrl = URL.createObjectURL(blob);
-
-    postcardSurface.style.setProperty(
-      "--wish-card-image",
-      `url("${currentObjectUrl}")`
-    );
-
-    postcardSurface.setAttribute("role", "img");
-
-    postcardSurface.setAttribute(
-      "aria-label",
-      `${text} ${signature}`
-    );
-
-    setState("ready");
-
-    downloadLink.href = currentObjectUrl;
-    downloadLink.download = "novogodnyaya-otkrytka.png";
-    downloadLink.dataset.fileName = "novogodnyaya-otkrytka.png";
-    downloadLink.hidden = false;
-
-    if (previousUrl) {
-      URL.revokeObjectURL(previousUrl);
-    }
+    return version !== renderVersion;
   }
 
   async function renderPostcard() {
-    if (wishCard.hidden) {
-      return;
-    }
-
     const text = wishText.textContent.trim();
 
     if (!text) {
+      if (renderWaiters.length) {
+        rejectRenderWaiters(
+          new Error("Не удалось подготовить открытку: отсутствует текст.")
+        );
+      }
+
       return;
     }
 
@@ -546,45 +443,30 @@
     const imageIndex = getCardIndex(text, signature);
     const card = CARDS[imageIndex] || CARDS[0];
 
-    const cacheKey = getCacheKey(
-      text,
-      signature,
-      imageIndex
-    );
-
     postcardSurface.style.setProperty(
       "--wish-card-ink",
       card.ink
     );
 
     try {
-      // Если такая открытка уже создавалась, используем готовый PNG.
-      if (blobCache.has(cacheKey)) {
-        if (isStale(version)) {
-          return;
-        }
-
-        showBlob(
-          blobCache.get(cacheKey),
-          text,
-          signature
+      if (document.fonts && document.fonts.load) {
+        await document.fonts.load(
+          `24px ${FONT_FAMILY}`,
+          text + signature
         );
-
-        return;
       }
 
-      // Параллельно загружаем фон и шрифт.
-      const [image] = await Promise.all([
-        loadImage(card.src),
-        loadFont(text + signature)
-      ]);
+      const image = new Image();
+      image.src = card.src;
+
+      // Ждём полной загрузки и декодирования выбранного фона.
+      await image.decode();
 
       if (isStale(version)) {
         return;
       }
 
       const canvas = document.createElement("canvas");
-
       canvas.width = image.naturalWidth;
       canvas.height = image.naturalHeight;
 
@@ -602,8 +484,15 @@
         canvas.height
       );
 
-      const scale = canvas.width / REF_WIDTH;
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
 
+      if (isStale(version)) {
+        return;
+      }
+
+      const scale = canvas.width / REF_WIDTH;
       const zones = zonesFor(
         card,
         canvas.width,
@@ -644,23 +533,55 @@
         card.ink
       );
 
-      if (isStale(version)) {
-        return;
-      }
-
+      // Создаём итоговую PNG с фоном, пожеланием и подписью.
       const blob = await canvasToBlob(canvas);
 
       if (isStale(version)) {
         return;
       }
 
-      saveBlobToCache(cacheKey, blob);
+      const nextObjectUrl = URL.createObjectURL(blob);
 
-      showBlob(
-        blob,
-        text,
-        signature
+      try {
+        // Дополнительно убеждаемся, что итоговый PNG декодируется
+        // браузером до того, как открытка получит состояние ready.
+        const previewImage = new Image();
+        previewImage.src = nextObjectUrl;
+
+        await previewImage.decode();
+
+      } catch (error) {
+        URL.revokeObjectURL(nextObjectUrl);
+        throw error;
+      }
+
+      if (isStale(version)) {
+        URL.revokeObjectURL(nextObjectUrl);
+        return;
+      }
+
+      const previousUrl = currentObjectUrl;
+      currentObjectUrl = nextObjectUrl;
+
+      postcardSurface.style.setProperty(
+        "--wish-card-image",
+        `url("${currentObjectUrl}")`
       );
+
+      postcardSurface.setAttribute("role", "img");
+      postcardSurface.setAttribute(
+        "aria-label",
+        `${text} ${signature}`
+      );
+
+      setState("ready");
+
+      if (previousUrl) {
+        URL.revokeObjectURL(previousUrl);
+      }
+
+      // Передаём готовую PNG функции, которая ожидает её в script.js.
+      resolveRenderWaiters(blob);
 
     } catch (error) {
       console.error("Ошибка создания открытки:", error);
@@ -676,23 +597,33 @@
 
         setState("failed");
 
-        downloadLink.hidden = true;
+        rejectRenderWaiters(error);
       }
     }
   }
 
   function scheduleRender() {
-    // Не блокируем интерфейс состоянием pending:
-    // уже показанное изображение остаётся на экране.
+    setState("pending");
+
     clearTimeout(renderTimeout);
 
     renderTimeout = setTimeout(() => {
       renderPostcard();
-    }, 50);
+    }, 100);
   }
+
+  // Внешний интерфейс для script.js:
+  // возвращает Promise, который завершается только после подготовки PNG.
+  window.renderWishCard = function () {
+    return new Promise((resolve, reject) => {
+      renderWaiters.push({ resolve, reject });
+      scheduleRender();
+    });
+  };
 
   createSandboxSwitcher();
 
+  // Изменение текста или подписи автоматически запускает перерисовку.
   const observer = new MutationObserver(scheduleRender);
 
   observer.observe(wishText, {
@@ -706,35 +637,6 @@
     characterData: true,
     subtree: true
   });
-
-  observer.observe(wishCard, {
-    attributes: true,
-    attributeFilter: ["hidden"]
-  });
-
-  // Отдельное скачивание локального Blob.
-  // Не передаём blob: в Telegram.WebApp.downloadFile().
-  downloadLink.addEventListener("click", (event) => {
-    const url = downloadLink.href;
-
-    if (!url.startsWith("blob:")) {
-      return;
-    }
-
-    event.preventDefault();
-    event.stopImmediatePropagation();
-
-    const temporaryLink = document.createElement("a");
-
-    temporaryLink.href = url;
-    temporaryLink.download =
-      downloadLink.dataset.fileName ||
-      "novogodnyaya-otkrytka.png";
-
-    document.body.appendChild(temporaryLink);
-    temporaryLink.click();
-    temporaryLink.remove();
-  }, true);
 
   window.addEventListener("pagehide", () => {
     clearTimeout(renderTimeout);
