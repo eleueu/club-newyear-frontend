@@ -1,3 +1,4 @@
+
 /* ---------- Обычная полученная открытка ---------- */
 
 .received-postcard {
@@ -22,10 +23,8 @@
   border-radius: 0 !important;
   box-shadow: none !important;
 
-  color: var(--ink, #000000);
+  color: var(--wish-card-ink, var(--ink, #000000));
 }
-
-/* Убираем перфорацию и декор старой открытки */
 
 .received-postcard::before,
 .received-postcard::after {
@@ -33,14 +32,7 @@
   content: none !important;
 }
 
-/* Заголовок не нужен */
-
-.received-postcard h2 {
-  display: none !important;
-}
-
-/* Надпись «От кого» не нужна */
-
+.received-postcard h2,
 .received-postcard h3 {
   display: none !important;
 }
@@ -69,7 +61,7 @@
   border: none !important;
   box-shadow: none !important;
 
-  color: var(--ink, #000000) !important;
+  color: var(--wish-card-ink, var(--ink, #000000)) !important;
   font-family: var(--font-hand, "Florisel Script", cursive) !important;
   font-size: var(--wish-font-size, 20px) !important;
   font-weight: normal !important;
@@ -81,20 +73,11 @@
   overflow: hidden !important;
 }
 
-/* Убираем разделитель */
-
 .received-postcard .divider {
   display: none !important;
 }
 
-/* ---------- Состояния открытки ----------
-   Текст и подпись рисует wish-card-renderer.js прямо на картинке,
-   и на экране показывается та же картинка, что и скачивается.
-   Обычный текст в DOM остаётся только как запасной вариант:
-   - pending — открытка собирается: старого текста и фона не показываем;
-   - ready   — картинка готова: текст в DOM скрыт (он уже на картинке);
-   - failed  — картинку собрать не удалось: показываем фон и обычный текст.
-*/
+/* Состояния открытки */
 
 .received-postcard[data-wish-state="pending"] {
   background-image: none !important;
@@ -130,7 +113,7 @@
   border: none !important;
   box-shadow: none !important;
 
-  color: var(--ink, #000000) !important;
+  color: var(--wish-card-ink, var(--ink, #000000)) !important;
   font-family: var(--font-hand, "Florisel Script", cursive) !important;
   font-size: var(--wish-font-size, 18px) !important;
   font-weight: normal !important;
@@ -140,64 +123,4 @@
   white-space: pre-wrap !important;
   overflow-wrap: anywhere !important;
   overflow: hidden !important;
-}
-
-
-/* ---------- Панель тестирования открыток ---------- */
-
-.wish-preview-controls {
-  margin: 0 0 18px;
-  padding: 14px;
-  color: var(--paper, #ffeccf);
-  text-align: center;
-  font-family: var(--font-text, Georgia, serif);
-}
-
-.wish-preview-heading {
-  margin: 0 0 14px;
-  font-size: 16px;
-}
-
-.wish-preview-label {
-  margin: 12px 0 8px;
-  font-size: 13px;
-}
-
-.wish-preview-backgrounds,
-.wish-preview-presets {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 7px;
-}
-
-.wish-preview-controls button {
-  padding: 8px 10px;
-  border: 1px solid rgba(255, 236, 207, 0.55);
-  border-radius: 3px;
-  background: transparent;
-  color: var(--paper, #ffeccf);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.wish-preview-controls button.selected {
-  background: var(--paper, #ffeccf);
-  color: var(--navy, #000433);
-}
-
-.wish-preview-guides {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 14px 0 0;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.wish-preview-counter {
-  margin: 12px 0 0;
-  font-size: 11px;
-  opacity: 0.75;
 }
