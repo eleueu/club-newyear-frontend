@@ -1,4 +1,3 @@
-
 const tg = window.Telegram?.WebApp;
 
 const API_URL = 'https://club-newyear-backend-production.up.railway.app';
@@ -73,9 +72,6 @@ let currentWish = null;
 let cardPollingTimer = null;
 let cardCheckInProgress = false;
 let availableCard = null;
-
-// Ссылка на PNG обычной открытки, созданная в браузере.
-let currentWishDownloadUrl = null;
 
 // Данные административной песочницы (только при ?sandbox=1)
 let sandboxCards = null;
@@ -164,23 +160,44 @@ async function apiRequest(path, method = 'GET', body = null) {
 // СКАЧИВАНИЕ ОБЫЧНОЙ ОТКРЫТКИ
 // -------------------------
 
-function revokeWishDownloadUrl() {
-  if (currentWishDownloadUrl) {
-    URL.revokeObjectURL(currentWishDownloadUrl);
-    currentWishDownloadUrl = null;
-  }
-}
-
-function setWishDownload(blob) {
+async function setWishDownload(blob) {
   if (!(blob instanceof Blob) || blob.size === 0) {
     throw new Error('Не удалось подготовить файл открытки для скачивания.');
   }
 
-  revokeWishDownloadUrl();
+  if (!checkTelegram()) {
+    throw new Error('Откройте приложение через Telegram.');
+  }
 
-  currentWishDownloadUrl = URL.createObjectURL(blob);
+  // Telegram не скачивает blob:-ссылки. Передаём готовый PNG backend,
+  // который вернёт временную HTTPS-ссылку для Telegram downloadFile().
+  downloadCard.hidden = true;
 
-  downloadCard.href = currentWishDownloadUrl;
+  const response = await fetch(`${API_URL}/api/wish-card/download`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `tma ${tg.initData}`,
+      'Content-Type': 'image/png'
+    },
+    body: blob
+  });
+
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error('Сервер вернул некорректный ответ при подготовке открытки.');
+  }
+
+  if (!response.ok || !data.download_url) {
+    throw new Error(
+      errorMessages[data.detail] ||
+      'Не удалось подготовить файл открытки для скачивания.'
+    );
+  }
+
+  downloadCard.href = `${API_URL}${data.download_url}`;
   downloadCard.download = 'novogodnyaya-otkrytka.png';
   downloadCard.dataset.fileName = 'novogodnyaya-otkrytka.png';
   downloadCard.hidden = false;
@@ -196,10 +213,8 @@ async function prepareWishDownload() {
 
   const blob = await window.renderWishCard();
 
-  setWishDownload(blob);
+  await setWishDownload(blob);
 }
-
-
 // -------------------------
 // АДМИНИСТРАТИВНАЯ ПЕСОЧНИЦА
 // -------------------------
@@ -479,20 +494,12 @@ receivedVideo.addEventListener('error', () => {
   status.textContent =
     'Не удалось воспроизвести видео. Закройте приложение и откройте снова.';
 });
-
 // В Telegram 8.0+ скачивание лучше отдать самому Telegram:
 // обычная ссылка в Mini App может не сохранить файл.
 downloadCard.addEventListener('click', (event) => {
   const url = downloadCard.href;
 
   if (!url) {
-    return;
-  }
-
-  // blob-ссылку Telegram downloadFile не принимает.
-  // Для PNG оставляем стандартное браузерное скачивание через
-  // атрибут download, который назначается в setWishDownload().
-  if (url.startsWith('blob:')) {
     return;
   }
 
@@ -568,9 +575,6 @@ async function presentCard(card, { animate = true, markOpened = true } = {}) {
   if (card.type === 'video') {
     await loadVideoCard(card);
   } else if (card.type === 'wish') {
-    // Освобождаем предыдущую PNG-ссылку.
-    revokeWishDownloadUrl();
-
     releaseVideoUrl();
 
     receivedWishText.textContent = card.wish?.text || '';
@@ -727,8 +731,6 @@ async function openReceivedCard() {
 
 function returnToEnvelope() {
   releaseVideoUrl();
-  revokeWishDownloadUrl();
-
   receivedVideo.hidden = false;
   downloadCard.hidden = false;
 
@@ -761,10 +763,6 @@ window.addEventListener('focus', () => {
     checkMyCardAvailability();
   }
 });
-
-// Освобождаем временный адрес PNG при закрытии страницы.
-window.addEventListener('pagehide', revokeWishDownloadUrl);
-
 
 // -------------------------
 // Фоновая музыка
