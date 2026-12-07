@@ -2,8 +2,9 @@ const tg = window.Telegram?.WebApp;
 
 const API_URL = 'https://club-newyear-backend-production.up.railway.app';
 
-// Предварительный просмотр макета: ?preview=wish или ?preview=video
-const previewMode = new URLSearchParams(window.location.search).get('preview');
+// Административная песочница открыток: ?sandbox=1
+const sandboxMode =
+  new URLSearchParams(window.location.search).get('sandbox') === '1';
 
 // Изолированная проверка настоящей видеооткрытки для администратора.
 const testVideoMode =
@@ -72,6 +73,9 @@ let cardPollingTimer = null;
 let cardCheckInProgress = false;
 let availableCard = null;
 
+// Данные административной песочницы (только при ?sandbox=1)
+let sandboxCards = null;
+
 // Подготавливаем Mini App к работе внутри Telegram
 if (tg) {
   tg.ready();
@@ -109,7 +113,8 @@ const errorMessages = {
   'No rejected wish found':
     'Не удалось найти отклонённое пожелание. Закройте почту и откройте её снова.',
   'Wish is already included in the distribution':
-    'Пожелание уже участвует в распределении, отменить его нельзя.'
+    'Пожелание уже участвует в распределении, отменить его нельзя.',
+  'Forbidden': 'Доступ запрещён.'
 };
 
 // Общая функция запросов к API
@@ -152,10 +157,36 @@ async function apiRequest(path, method = 'GET', body = null) {
 
 
 // -------------------------
-// ТЕСТОВЫЙ РЕЖИМ
+// АДМИНИСТРАТИВНАЯ ПЕСОЧНИЦА
 // -------------------------
 
-function showPreviewEnvelope() {
+async function loadSandboxCards() {
+  if (sandboxCards) {
+    return true;
+  }
+
+  if (!checkTelegram()) {
+    return false;
+  }
+
+  try {
+    const data = await apiRequest('/api/sandbox-cards');
+
+    if (!Array.isArray(data.cards) || data.cards.length !== 4) {
+      throw new Error('Сервер вернул некорректный набор открыток.');
+    }
+
+    sandboxCards = data.cards;
+    return true;
+  } catch (error) {
+    console.error('Не удалось загрузить открытки песочницы:', error);
+    status.textContent =
+      error.message || 'Не удалось загрузить открытки.';
+    return false;
+  }
+}
+
+function showSandboxEnvelope() {
   resetScreen();
 
   postcardWrap.hidden = true;
@@ -163,123 +194,73 @@ function showPreviewEnvelope() {
 
   approvedTitle.textContent = 'Вам пришло письмо!';
   approvedDescription.textContent =
-    'Это тестовый режим. Письмо уже ждёт Вас внутри конверта.';
+    'Новогодняя почта доставила Вам открытку. Она уже ждёт Вас внутри конверта!';
 
   openCardButton.hidden = false;
   withdrawButton.hidden = true;
-
-  const previewLabel = document.createElement('p');
-  previewLabel.className = 'preview-mode-label';
-  previewLabel.textContent = 'ТЕСТОВЫЙ РЕЖИМ';
-  previewLabel.style.marginTop = '12px';
-  previewLabel.style.fontSize = '11px';
-  previewLabel.style.opacity = '0.7';
-  previewLabel.style.letterSpacing = '0.12em';
-
-  approvedView.appendChild(previewLabel);
 }
 
-// Отдельный экран для проверки реального тестового видео.
-function showTestVideoEnvelope() {
-  resetScreen();
-
-  postcardWrap.hidden = true;
-  approvedView.hidden = false;
-
-  approvedTitle.textContent = 'Проверка видеооткрытки';
-  approvedDescription.textContent =
-    'Это закрытый тестовый режим. Откройте конверт, чтобы проверить настоящее видео.';
-
-  openCardButton.hidden = false;
-  withdrawButton.hidden = true;
-
-  const testLabel = document.createElement('p');
-  testLabel.className = 'preview-mode-label';
-  testLabel.textContent = 'ТЕСТОВЫЙ РЕЖИМ ПРОВЕРКИ ВИДЕО';
-  testLabel.style.marginTop = '12px';
-  testLabel.style.fontSize = '11px';
-  testLabel.style.opacity = '0.7';
-  testLabel.style.letterSpacing = '0.08em';
-
-  approvedView.appendChild(testLabel);
-}
-
-function showPreviewWish() {
-  releaseVideoUrl();
-
-  receivedVideo.hidden = false;
-  downloadCard.hidden = false;
-
-  receivedWishText.textContent =
-    'Пусть в новом году будет больше музыки, вдохновения, радостных встреч и маленьких чудес. Желаю исполнения самых светлых желаний!';
-
-  receivedWishSignature.textContent = 'С теплом, Ваш друг';
-
-  receivedWishSignature.classList.add('is-signed');
-
-  receivedWishCard.hidden = false;
-  receivedVideoCard.hidden = true;
-}
-
-function showPreviewVideo() {
-  releaseVideoUrl();
-
-  receivedWishCard.hidden = true;
-  receivedVideoCard.hidden = false;
-
-  receivedVideo.hidden = true;
-  receivedVideoCaption.hidden = true;
-  downloadCard.hidden = true;
-
-  let note = document.getElementById('preview-video-note');
-
-  if (!note) {
-    note = document.createElement('p');
-    note.id = 'preview-video-note';
-    note.textContent =
-      'Это предварительный просмотр экрана видеооткрытки. Для проверки воспроизведения понадобится тестовый видеофайл.';
-    note.style.margin = '24px 0';
-    note.style.padding = '24px 12px';
-    note.style.border = '1px solid rgba(255,255,255,0.5)';
-    note.style.borderRadius = '4px';
-    note.style.fontSize = '14px';
-    note.style.lineHeight = '1.5';
-
-    receivedVideoCard.insertBefore(note, receivedVideo);
+async function openSandboxCard() {
+  if (!checkTelegram()) {
+    return;
   }
 
-  note.hidden = false;
-}
-
-async function openPreviewCard() {
   openCardButton.disabled = true;
   approvedView.classList.add('is-waiting');
   status.textContent = WAITING_TEXT;
 
-  await wait(900);
+  try {
+    if (!(await loadSandboxCards())) {
+      approvedView.classList.remove('is-waiting');
+      status.textContent = '';
+      return;
+    }
 
-  status.textContent = '';
-  await playEnvelopeOpening();
+    stopCardPolling();
 
-  approvedView.classList.remove('is-waiting', 'is-opening');
-  approvedView.hidden = true;
-  receivedCardView.hidden = false;
+    // Первая открытка показывается сразу. Дальше администратор
+    // переключает варианты через #sandbox-switcher.
+    window.setSandboxCardIndex?.(0);
 
-  if (previewMode === 'video') {
-    showPreviewVideo();
-  } else {
-    showPreviewWish();
+    await presentCard(sandboxCards[0], { markOpened: false });
+
+  } catch (error) {
+    console.error('Не удалось открыть открытку песочницы:', error);
+
+    approvedView.classList.remove('is-waiting');
+    status.textContent =
+      error.message || 'Не удалось открыть открытку.';
+
+  } finally {
+    openCardButton.disabled = false;
+  }
+}
+
+// Переключение варианта. Рендерер уже выставил свой индекс фона,
+// здесь подменяем текст и подпись — MutationObserver в renderer
+// сам перерисует PNG.
+window.addEventListener('sandbox-card-change', (event) => {
+  if (!sandboxMode || !sandboxCards) {
+    return;
   }
 
-  playCardReveal();
+  const card = sandboxCards[event.detail.index];
 
-  receivedCardView.scrollIntoView({
-    behavior: 'smooth',
-    block: 'start'
-  });
+  if (!card) {
+    return;
+  }
 
-  openCardButton.disabled = false;
-}
+  receivedWishText.textContent = card.wish?.text || '';
+
+  receivedWishSignature.textContent =
+    card.wish?.signature ||
+    'От анонимного участника Клуба классической музыки МГУ';
+
+  receivedWishSignature.classList.toggle(
+    'is-signed',
+    Boolean(card.wish?.signature)
+  );
+});
 
 
 // -------------------------
@@ -368,9 +349,6 @@ function makeVideoCaption(name) {
 
 function loadVideoCard(card) {
   return new Promise((resolve, reject) => {
-    const previewNote = document.getElementById('preview-video-note');
-    if (previewNote) previewNote.hidden = true;
-
     receivedVideo.hidden = false;
     receivedVideoCaption.hidden = false;
     downloadCard.hidden = false;
@@ -615,7 +593,7 @@ async function openTestVideoCard() {
     if (!card.available || card.type !== 'video' || !card.media_url) {
       approvedView.classList.remove('is-waiting');
       status.textContent =
-        'Тестовая видеооткрытка пока недоступна. Проверьте активную карточку и файл videos/test.mp4.';
+        'Открытка пока недоступна. Попробуйте немного позже.';
       return;
     }
 
@@ -642,9 +620,9 @@ async function openReceivedCard() {
     return;
   }
 
-  // Визуальный предварительный просмотр без обращения к backend.
-  if (previewMode === 'wish' || previewMode === 'video') {
-    await openPreviewCard();
+  // Административная песочница бумажных открыток.
+  if (sandboxMode) {
+    await openSandboxCard();
     return;
   }
 
@@ -690,9 +668,6 @@ function returnToEnvelope() {
   receivedVideo.hidden = false;
   downloadCard.hidden = false;
 
-  const previewNote = document.getElementById('preview-video-note');
-  if (previewNote) previewNote.hidden = true;
-
   receivedCardView.hidden = true;
   approvedView.hidden = false;
 
@@ -710,7 +685,7 @@ document.addEventListener('visibilitychange', () => {
   if (
     document.visibilityState === 'visible' &&
     !approvedView.hidden &&
-    !previewMode &&
+    !sandboxMode &&
     !testVideoMode
   ) {
     checkMyCardAvailability();
@@ -718,7 +693,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 window.addEventListener('focus', () => {
-  if (!approvedView.hidden && !previewMode && !testVideoMode) {
+  if (!approvedView.hidden && !sandboxMode && !testVideoMode) {
     checkMyCardAvailability();
   }
 });
@@ -1025,9 +1000,6 @@ function resetScreen() {
   approvedTitle.textContent = 'Ждёт отправления';
   approvedDescription.textContent =
     'Письмо запечатано и ждёт своего новогоднего адресата. 31 декабря Новогодняя почта доставит его!';
-
-  const previewLabel = approvedView.querySelector('.preview-mode-label');
-  if (previewLabel) previewLabel.remove();
 }
 
 function showForm(message = '') {
@@ -1096,13 +1068,27 @@ function showWish(wish) {
 async function loadMyWish() {
   // Административный тестовый режим не загружает пожелание участника.
   if (testVideoMode) {
-    showTestVideoEnvelope();
+    resetScreen();
+
+    postcardWrap.hidden = true;
+    approvedView.hidden = false;
+
+    approvedTitle.textContent = 'Вам пришло письмо!';
+    approvedDescription.textContent =
+      'Новогодняя почта доставила Вам открытку. Она уже ждёт Вас внутри конверта!';
+
+    openCardButton.hidden = false;
+    withdrawButton.hidden = true;
     return;
   }
 
-  // Визуальный предварительный просмотр не обращается к backend.
-  if (previewMode === 'wish' || previewMode === 'video') {
-    showPreviewEnvelope();
+  // Административная песочница открыток.
+  if (sandboxMode) {
+    if (!(await loadSandboxCards())) {
+      return;
+    }
+
+    showSandboxEnvelope();
     return;
   }
 
