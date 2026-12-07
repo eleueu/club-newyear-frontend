@@ -1,18 +1,62 @@
-
 (() => {
   "use strict";
 
-  const CARD_IMAGES = [
-    "cards/card-1.png",
-    "cards/card-2.png",
-    "cards/card-3.png",
-    "cards/card-4.png"
-  ];
+  /* =====================================================================
+     НАСТРОЙКИ — всё, что можно подкрутить, собрано здесь
+     ===================================================================== */
 
+  // Ширина открытки на экране (px), в которой заданы размеры шрифта.
+  // 24 px здесь — это 24 px на открытке шириной 314 px; на PNG размер
+  // пересчитывается пропорционально.
+  const REF_WIDTH = 314;
+
+  // Пожелание: подбор идёт от FONT_MAX вниз до FONT_MIN.
+  // Короткие тексты получают крупный шрифт, длинные — мельче.
+  const WISH_FONT_MAX = 34;
+  const WISH_FONT_MIN = 14;
+
+  // Подпись: не крупнее пожелания и не крупнее SIGNATURE_FONT_MAX,
+  // но если не помещается в свою зону — уменьшается сама.
+  const SIGNATURE_FONT_MAX = 26;
+  const SIGNATURE_FONT_MIN = 12;
+
+  const FONT_STEP = 0.5;
+
+  // Межстрочный интервал в долях размера шрифта.
+  // Было 28/24 ≈ 1.17. Меньше — плотнее; разумный диапазон 0.9–1.1.
+  const LINE_RATIO = 1.0;
+
+  const INK = "#000000";
   const FONT_FAMILY = '"Florisel Script"';
+
+  // Слова, которые в Florisel Script читаются плохо (заглавные буквы
+  // с завитками). Они рисуются запасным шрифтом с засечками.
+  const SERIF_WORDS = ["МГУ"];
+  const SERIF_FAMILY = 'Georgia, "Times New Roman", serif';
+  const SERIF_STYLE = "italic";
+  const SERIF_SCALE = 0.9; // размер относительно основного текста
 
   const ANONYMOUS_SIGNATURE =
     "От анонимного участника Клуба классической музыки МГУ";
+
+  // Зоны текста — доли от ширины и высоты открытки.
+  // Если на каком-то фоне оформление мешает, правьте зону только для него
+  // в CARDS ниже (достаточно указать изменившиеся числа).
+  const DEFAULT_ZONES = {
+    wish:      { left: 0.14, top: 0.25, width: 0.72, height: 0.43 },
+    signature: { left: 0.14, top: 0.79, width: 0.72, height: 0.17 }
+  };
+
+  const CARDS = [
+    { src: "cards/card-1.png" },
+    { src: "cards/card-2.png" },
+    { src: "cards/card-3.png" },
+    { src: "cards/card-4.png" }
+    // Пример индивидуальной зоны подписи для одного фона:
+    // { src: "cards/card-3.png", signature: { top: 0.76, height: 0.2 } }
+  ];
+
+  /* ===================================================================== */
 
   const wishCard = document.getElementById("received-wish-card");
   const postcardSurface = wishCard?.querySelector(".received-postcard");
@@ -34,6 +78,13 @@
   let renderTimeout = null;
   let renderVersion = 0;
 
+  // Состояние открытки на экране: pending → ready или failed.
+  // В pending и ready текст в DOM скрыт (он уже нарисован на картинке),
+  // в failed показывается обычным текстом поверх фона.
+  function setState(state) {
+    postcardSurface.dataset.wishState = state;
+  }
+
   // Один и тот же текст получает один и тот же фон.
   function getCardIndex(text, signature) {
     const source = `${text}|${signature}`;
@@ -44,172 +95,186 @@
       hash = Math.imul(hash, 16777619);
     }
 
-    return (hash >>> 0) % CARD_IMAGES.length;
+    return (hash >>> 0) % CARDS.length;
   }
 
-  function releaseCurrentImage() {
-    if (currentObjectUrl) {
-      URL.revokeObjectURL(currentObjectUrl);
-      currentObjectUrl = null;
-    }
+  function zonesFor(card, width, height) {
+    const toPixels = (zone) => ({
+      left: zone.left * width,
+      top: zone.top * height,
+      width: zone.width * width,
+      height: zone.height * height
+    });
+
+    return {
+      wish: toPixels({ ...DEFAULT_ZONES.wish, ...card.wish }),
+      signature: toPixels({ ...DEFAULT_ZONES.signature, ...card.signature })
+    };
   }
 
-  // Перенос текста с сохранением абзацев.
-  function wrapText(context, text, maxWidth) {
-    const paragraphs = String(text).split("\n");
+  /* ---------- Шрифты и измерение ---------- */
+
+  function isSerifWord(word) {
+    const core = word
+      .replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "")
+      .toUpperCase();
+
+    return SERIF_WORDS.includes(core);
+  }
+
+  function setFont(context, serif, px) {
+    context.font = serif
+      ? `${SERIF_STYLE} ${px * SERIF_SCALE}px ${SERIF_FAMILY}`
+      : `${px}px ${FONT_FAMILY}`;
+  }
+
+  function measure(context, text, serif, px) {
+    setFont(context, serif, px);
+    return context.measureText(text).width;
+  }
+
+  function makeItem(context, text, serif, px) {
+    return { text, serif, width: measure(context, text, serif, px) };
+  }
+
+  /* ---------- Перенос слов ---------- */
+
+  // Возвращает строки вида { items: [{ text, serif, width }], width }.
+  function wrapText(context, text, maxWidth, px) {
+    const space = measure(context, " ", false, px);
     const lines = [];
 
-    for (const paragraph of paragraphs) {
+    for (const paragraph of String(text).split("\n")) {
       const words = paragraph.split(/\s+/).filter(Boolean);
 
       if (words.length === 0) {
-        lines.push("");
+        lines.push({ items: [], width: 0 });
         continue;
       }
 
-      let line = "";
+      let items = [];
+      let width = 0;
+
+      const flush = () => {
+        if (items.length) {
+          lines.push({ items, width });
+        }
+        items = [];
+        width = 0;
+      };
 
       for (const word of words) {
-        const testLine = line ? `${line} ${word}` : word;
+        const item = makeItem(context, word, isSerifWord(word), px);
+        const needed = items.length ? width + space + item.width : item.width;
 
-        if (context.measureText(testLine).width <= maxWidth) {
-          line = testLine;
+        if (needed <= maxWidth) {
+          items.push(item);
+          width = needed;
           continue;
         }
 
-        if (line) {
-          lines.push(line);
-          line = "";
+        flush();
+
+        if (item.width <= maxWidth) {
+          items = [item];
+          width = item.width;
+          continue;
         }
 
-        // Разбиваем очень длинное слово, если оно не помещается.
-        if (context.measureText(word).width > maxWidth) {
-          let part = "";
+        // Очень длинное слово — режем по буквам.
+        let part = "";
 
-          for (const character of word) {
-            const testPart = part + character;
+        for (const character of word) {
+          const test = part + character;
 
-            if (
-              part &&
-              context.measureText(testPart).width > maxWidth
-            ) {
-              lines.push(part);
-              part = character;
-            } else {
-              part = testPart;
-            }
+          if (part && measure(context, test, false, px) > maxWidth) {
+            const done = makeItem(context, part, false, px);
+            lines.push({ items: [done], width: done.width });
+            part = character;
+          } else {
+            part = test;
           }
-
-          line = part;
-        } else {
-          line = word;
         }
+
+        const rest = makeItem(context, part, false, px);
+        items = [rest];
+        width = rest.width;
       }
 
-      if (line) {
-        lines.push(line);
+      flush();
+    }
+
+    return { lines, space };
+  }
+
+  // Берём самый крупный размер, при котором текст помещается в зону.
+  function fitText(context, text, zone, scale, maxSize, minSize) {
+    let size = maxSize;
+    let result = null;
+
+    for (; size >= minSize; size -= FONT_STEP) {
+      result = wrapText(context, text, zone.width, size * scale);
+
+      if (result.lines.length * size * scale * LINE_RATIO <= zone.height) {
+        return { size, ...result };
       }
     }
 
-    return lines;
+    // Не поместилось даже на минимальном размере.
+    size = minSize;
+    result = wrapText(context, text, zone.width, size * scale);
+
+    return { size, ...result };
   }
 
-  // Подбираем размер, начиная с точного размера поля ввода — 24 px.
-  function getFontSize(context, text, maxWidth, maxHeight, scale) {
-    const baseSize = 24;
-    const minSize = 14;
+  /* ---------- Рисование ---------- */
 
-    for (let size = baseSize; size >= minSize; size -= 0.5) {
-      context.font = `${size * scale}px ${FONT_FAMILY}`;
+  function drawLines(context, layout, zone, px) {
+    const lineHeight = px * LINE_RATIO;
+    const totalHeight = layout.lines.length * lineHeight;
 
-      const lines = wrapText(context, text, maxWidth);
-      const lineHeight = (size * 28 / 24) * scale;
+    let y = zone.top + (zone.height - totalHeight) / 2 + lineHeight / 2;
 
-      if (lines.length * lineHeight <= maxHeight) {
-        return size;
+    context.fillStyle = INK;
+    context.textAlign = "left";
+    context.textBaseline = "middle";
+
+    for (const line of layout.lines) {
+      let x = zone.left + (zone.width - line.width) / 2;
+
+      for (const item of line.items) {
+        setFont(context, item.serif, px);
+        context.fillText(item.text, x, y);
+        x += item.width + layout.space;
       }
-    }
 
-    return minSize;
+      y += lineHeight;
+    }
   }
 
-  // Рисуем пожелание.
-  function drawWishText(context, text, width, height, scale) {
-    const left = width * 0.14;
-    const maxWidth = width * 0.72;
-    const top = height * 0.25;
-    const maxHeight = height * 0.43;
+  // Рамки зон — только для страницы проверки (?preview=wish&cards=1).
+  function drawGuides(context, zones, scale) {
+    context.save();
+    context.lineWidth = 2 * scale;
+    context.setLineDash([8 * scale, 5 * scale]);
 
-    const fontSize = getFontSize(
-      context,
-      text,
-      maxWidth,
-      maxHeight,
-      scale
+    context.strokeStyle = "rgba(255, 0, 0, 0.85)";
+    context.strokeRect(
+      zones.wish.left,
+      zones.wish.top,
+      zones.wish.width,
+      zones.wish.height
     );
 
-    const lineHeight = fontSize * 28 / 24 * scale;
+    context.strokeStyle = "rgba(0, 110, 255, 0.85)";
+    context.strokeRect(
+      zones.signature.left,
+      zones.signature.top,
+      zones.signature.width,
+      zones.signature.height
+    );
 
-    context.font = `${fontSize * scale}px ${FONT_FAMILY}`;
-    context.fillStyle = "#000000";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-
-    const lines = wrapText(context, text, maxWidth);
-    const totalHeight = lines.length * lineHeight;
-
-    let y = top + (maxHeight - totalHeight) / 2 + lineHeight / 2;
-
-    for (const line of lines) {
-      context.fillText(
-        line,
-        left + maxWidth / 2,
-        y,
-        maxWidth
-      );
-
-      y += lineHeight;
-    }
-
-    return fontSize;
-  }
-
-  // Подпись — тот же шрифт, размер и цвет.
-  function drawSignature(
-    context,
-    signature,
-    width,
-    height,
-    fontSize,
-    scale
-  ) {
-    const left = width * 0.14;
-    const maxWidth = width * 0.72;
-    const top = height * 0.79;
-    const maxHeight = height * 0.17;
-
-    const lineHeight = fontSize * 28 / 24 * scale;
-
-    context.font = `${fontSize * scale}px ${FONT_FAMILY}`;
-    context.fillStyle = "#000000";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-
-    const lines = wrapText(context, signature, maxWidth);
-    const totalHeight = lines.length * lineHeight;
-
-    let y = top + (maxHeight - totalHeight) / 2 + lineHeight / 2;
-
-    for (const line of lines) {
-      context.fillText(
-        line,
-        left + maxWidth / 2,
-        y,
-        maxWidth
-      );
-
-      y += lineHeight;
-    }
+    context.restore();
   }
 
   function canvasToBlob(canvas) {
@@ -222,6 +287,10 @@
         }
       }, "image/png");
     });
+  }
+
+  function isStale(version) {
+    return version !== renderVersion || wishCard.hidden;
   }
 
   async function renderPostcard() {
@@ -251,20 +320,21 @@
     const imageIndex = Number.isInteger(previewIndex)
       ? previewIndex
       : getCardIndex(text, signature);
-    const imagePath = CARD_IMAGES[imageIndex];
+
+    const card = CARDS[imageIndex] || CARDS[0];
 
     try {
-      // Загружаем шрифт.
+      // Загружаем шрифт сразу с нужными буквами (кириллица).
       if (document.fonts && document.fonts.load) {
-        await document.fonts.load(`24px ${FONT_FAMILY}`);
+        await document.fonts.load(`24px ${FONT_FAMILY}`, text + signature);
       }
 
       const image = new Image();
-      image.src = imagePath;
+      image.src = card.src;
 
       await image.decode();
 
-      if (version !== renderVersion || wishCard.hidden) {
+      if (isStale(version)) {
         return;
       }
 
@@ -278,72 +348,78 @@
         throw new Error("Не удалось подготовить изображение");
       }
 
-      // Фон открытки.
-      context.drawImage(
-        image,
-        0,
-        0,
-        canvas.width,
-        canvas.height
-      );
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
       if (document.fonts && document.fonts.ready) {
         await document.fonts.ready;
       }
 
-      if (version !== renderVersion || wishCard.hidden) {
+      if (isStale(version)) {
         return;
       }
 
-      // Масштабируем 24 CSS-пикселя под реальный размер фоновой картинки.
-      const displayWidth = postcardSurface.clientWidth || 314;
-      const scale = canvas.width / displayWidth;
+      // Размер шрифта задан для открытки шириной REF_WIDTH,
+      // на PNG он пересчитывается пропорционально.
+      const scale = canvas.width / REF_WIDTH;
+      const zones = zonesFor(card, canvas.width, canvas.height);
 
-      // Пожелание.
-      const fontSize = drawWishText(
+      const wishLayout = fitText(
         context,
         text,
-        canvas.width,
-        canvas.height,
-        scale
+        zones.wish,
+        scale,
+        WISH_FONT_MAX,
+        WISH_FONT_MIN
       );
 
-      // Подпись с тем же размером.
-      drawSignature(
+      drawLines(context, wishLayout, zones.wish, wishLayout.size * scale);
+
+      // Подпись: тот же шрифт и цвет, размер не больше пожелания,
+      // но со своим подбором — чтобы она всегда помещалась в свою зону.
+      const signatureLayout = fitText(
         context,
         signature,
-        canvas.width,
-        canvas.height,
-        fontSize,
-        scale
+        zones.signature,
+        scale,
+        Math.min(wishLayout.size, SIGNATURE_FONT_MAX),
+        SIGNATURE_FONT_MIN
       );
+
+      drawLines(
+        context,
+        signatureLayout,
+        zones.signature,
+        signatureLayout.size * scale
+      );
+
+      if (window.__wishCardPreviewGuides === true) {
+        drawGuides(context, zones, scale);
+      }
 
       const blob = await canvasToBlob(canvas);
 
-      if (version !== renderVersion || wishCard.hidden) {
+      if (isStale(version)) {
         return;
       }
 
-      releaseCurrentImage();
-
+      const previousUrl = currentObjectUrl;
       currentObjectUrl = URL.createObjectURL(blob);
 
-      // Фон устанавливается непосредственно на открытку.
+      // На экране показываем ту же самую картинку, что и скачивается:
+      // «что видишь — то и получаешь».
       postcardSurface.style.setProperty(
         "--wish-card-image",
-        `url("${imagePath}")`
+        `url("${currentObjectUrl}")`
       );
 
-      // Размер шрифта на экране согласован с PNG.
-      postcardSurface.style.setProperty(
-        "--wish-font-size",
-        `${fontSize}px`
-      );
+      postcardSurface.setAttribute("role", "img");
+      postcardSurface.setAttribute("aria-label", `${text} ${signature}`);
 
-      postcardSurface.style.setProperty(
-        "--wish-line-height",
-        `${fontSize * 28 / 24}px`
-      );
+      setState("ready");
+
+      if (previousUrl) {
+        URL.revokeObjectURL(previousUrl);
+      }
 
       // Ссылка и её оформление остаются прежними.
       downloadLink.href = currentObjectUrl;
@@ -352,11 +428,26 @@
 
     } catch (error) {
       console.error("Ошибка создания открытки:", error);
+
+      if (version === renderVersion) {
+        // Запасной вариант: фон и обычный текст поверх него.
+        postcardSurface.style.setProperty(
+          "--wish-card-image",
+          `url("${card.src}")`
+        );
+        postcardSurface.removeAttribute("role");
+        postcardSurface.removeAttribute("aria-label");
+        setState("failed");
+      }
+
       downloadLink.hidden = true;
     }
   }
 
   function scheduleRender() {
+    // Пока открытка собирается, не показываем устаревший текст.
+    setState("pending");
+
     clearTimeout(renderTimeout);
 
     renderTimeout = setTimeout(() => {
@@ -392,7 +483,11 @@
 
   window.addEventListener("pagehide", () => {
     clearTimeout(renderTimeout);
-    releaseCurrentImage();
+
+    if (currentObjectUrl) {
+      URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl = null;
+    }
   });
 
   scheduleRender();
